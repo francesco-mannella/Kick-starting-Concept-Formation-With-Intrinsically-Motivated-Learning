@@ -126,3 +126,10 @@ dmypy.json
 # Local run tracking
 localwandb*.db*
 *_media/
+
+# Experiment output and generated assets
+/data/
+/src/data/*.npy
+/src/data/*.npz
+/src/data/e_*.png
+/src/internal_trajectory_data.csv
