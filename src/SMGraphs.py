@@ -13,7 +13,7 @@ from sklearn.decomposition import PCA
 
 from params import Parameters
 from storage import StorageManager
-from touch_layout import HAND_INNER, HAND_POINTS, INNER_COLOUR, LINK_COLOUR, OUTER_COLOUR, sensor_links
+from touch_layout import HAND_INNER, HAND_POINTS, HAND_POINTS_T, INNER_COLOUR, LINK_COLOUR, OUTER_COLOUR, sensor_links
 
 
 params = Parameters()
@@ -73,8 +73,9 @@ class GraphManager:
         return (arr - np.min(arr)) / (np.max(arr) - np.min(arr))
 
     def generate_sensor_points(self, n_sensors):
-        if getattr(self.params, "obj_set", "orig") == "grasp3s" and n_sensors == len(HAND_POINTS):
-            return HAND_POINTS.copy()
+        obj_set = getattr(self.params, "obj_set", "orig")
+        if obj_set in ("grasp3s", "grasp3t") and n_sensors == len(HAND_POINTS):
+            return (HAND_POINTS_T if obj_set == "grasp3t" else HAND_POINTS).copy()
         a = 0.707
         opoints = np.array(
             [

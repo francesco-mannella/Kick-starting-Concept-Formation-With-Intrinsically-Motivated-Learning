@@ -25,14 +25,14 @@ def templates(world, bodies):
     return found
 
 
-def make():
+def make(variant="s"):
     for name in NAMES:
         world = json.load(open(MODELS / name))
         bodies = world["body"]
         index = {b["name"]: i for i, b in enumerate(bodies)}
         template = templates(world, bodies)
         sensor_joints = {int(re.search(r"s(\d+)$", j["name"]).group(1)): j for j in world["joint"] if re.match(r"Claw\d\d_to_s\d+$", j["name"])}
-        for number, (link, face, t) in enumerate(plan(), start=1):
+        for number, (link, face, t) in enumerate(plan(variant), start=1):
             ax, anchor_b = template[(link, face)]
             y = SENSOR / 2 + (LINK_LENGTH - SENSOR) * t
             joint = sensor_joints[number]
@@ -42,11 +42,12 @@ def make():
             joint["anchorB"] = dict(anchor_b)
             parent, sensor = bodies[index[link]], bodies[index[f"s{number}"]]
             sensor["position"] = {"x": parent["position"]["x"] + ax - anchor_b["x"], "y": parent["position"]["y"] + y - anchor_b["y"]}
-        out = MODELS / name.replace("grasp3_", "grasp3s_")
+        out = MODELS / name.replace("grasp3_", f"grasp3{variant}_")
         json.dump(world, open(out, "w"), indent=4)
         print(f"{out.name}: {len(sensor_joints)} sensors re-anchored")
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description="Write the grasp3s world files: the grasp3 worlds with the sensor layout of sensors.jpg").parse_args()
-    make()
+    parser = argparse.ArgumentParser(description="Write the grasp3s (sensors.jpg) or grasp3t (inner sensors moved to the first half of the distal link) world files from the grasp3 worlds")
+    parser.add_argument("--variant", choices=("s", "t"), default="s")
+    make(parser.parse_args().variant)

@@ -263,6 +263,24 @@ def test_prune_policies():
     assert Parameters().policy_prune == 0.0
 
 
+def test_grasp3t_layout():
+    import box2dsim  # noqa: F401
+    from SMEnv import SMEnv
+    from touch_layout import LINK_LENGTH, SENSOR, plan as layout_plan
+    entries = layout_plan("t")
+    assert len(entries) == 40 and inner_slices("grasp3t") == inner_slices("grasp3s")
+    left, right = inner_slices("grasp3t")
+    assert sum(1 for e in entries[left] if e[0] == "Claw22" and e[2] < 0.5) == 4
+    assert sum(1 for e in entries[right] if e[0] == "Claw12" and e[2] < 0.5) == 4
+    assert all(e[1] == "in" for e in entries[left]) and all(e[1] == "in" for e in entries[right])
+    env = SMEnv(0, Parameters(obj_set="grasp3t"))
+    env.reset(1)
+    bodies = env.b2d_env.sim.bodies
+    for number, (link, _, t) in enumerate(entries, start=1):
+        y = bodies[link].GetLocalPoint(bodies[f"s{number}"].position)[1]
+        assert abs(y - (LINK_LENGTH - SENSOR) * t) < 0.02
+
+
 if __name__ == "__main__":
     test_defaults_are_off()
     test_normalised_input()
@@ -281,4 +299,5 @@ if __name__ == "__main__":
     test_actuator_records_last_activity()
     test_circle_buffers_the_used_units()
     test_prune_policies()
+    test_grasp3t_layout()
     print("ok")

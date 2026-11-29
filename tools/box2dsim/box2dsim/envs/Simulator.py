@@ -317,6 +317,7 @@ class TestPlotter:
                 ec=self.env.sim.bodies[key].color + [1],
                 fc=self.env.sim.bodies[key].color + [1],
                 closed=True,
+                zorder=0 if key[0] == "s" and key[1:].isdigit() else 1,
             )
 
             self.ax.add_artist(self.polygons[key])
