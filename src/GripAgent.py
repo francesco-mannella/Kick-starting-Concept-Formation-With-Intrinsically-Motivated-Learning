@@ -3,7 +3,7 @@ import pathlib
 import numpy as np
 
 from Actuator import Actuator
-from SARActuator import SARActuator, SARReadoutActuator
+from SARActuator import SARActuator, SARBypassActuator, SARReadoutActuator
 from GripMapping import generate_grip_mapping
 
 
@@ -46,7 +46,7 @@ class GripAgent:
                 print("Warning: {:} not found".format(actuator_weights_name))
 
         self.env = env
-        actuator_class = {"sar": SARActuator, "sar_readout": SARReadoutActuator}.get(kargs.get("actuator"), Actuator)
+        actuator_class = {"sar": SARActuator, "sar_readout": SARReadoutActuator, "sar_bypass": SARBypassActuator}.get(kargs.get("actuator"), Actuator)
         self.grip = actuator_class(
             env, actuator_map, actuator_weights, *args, **kargs
         )

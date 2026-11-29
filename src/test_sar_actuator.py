@@ -1,6 +1,6 @@
 import numpy as np
 
-from SARActuator import SARActuator, SARReadoutActuator
+from SARActuator import SARActuator, SARBypassActuator, SARReadoutActuator
 
 KW = dict(num_inputs=47, num_hidden=75, num_outputs=5, output="tanh")
 
@@ -33,6 +33,16 @@ def test_readout_actuator():
     act = SARReadoutActuator(None, amap, None, num_inputs=47, num_hidden=75, num_outputs=5, output="tanh")
     st = make_states()
     assert act.params.size == 100 == act.num_policy * act.num_outputs
+    assert np.abs(rollout(act, st)).max() == 0
+    act.params = np.random.RandomState(3).randn(20, 5)
+    out = rollout(act, st)
+    assert np.abs(out).max() <= 1 and out.std(0).min() > 0
+
+
+def test_bypass_actuator():
+    act = SARBypassActuator(None, None, None, num_inputs=47, num_hidden=75, num_outputs=5, output="tanh")
+    st = make_states()
+    assert act.params.size == 100
     assert np.abs(rollout(act, st)).max() == 0
     act.params = np.random.RandomState(3).randn(20, 5)
     out = rollout(act, st)
@@ -123,6 +133,7 @@ if __name__ == "__main__":
     test_param_count()
     test_zero_theta_gives_zero_output()
     test_readout_actuator()
+    test_bypass_actuator()
     test_output_range_and_signal()
     test_reset_gives_same_trajectory()
     test_policy_changes_trajectory()

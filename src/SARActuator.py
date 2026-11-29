@@ -37,7 +37,7 @@ class SARActuator(Actuator):
 
     def step(self, state):
         w = self.weights()
-        x = w["theta0"][0] * (self.W_in @ self.hidden(state))
+        x = w["theta0"][0] * self.drive(state)
         n = self.t
         if n:
             q = self.W_q @ self.h
@@ -55,6 +55,9 @@ class SARActuator(Actuator):
         self.h = np.tanh(x + w["W_h"] @ self.h + context)
         out = self.readout(self.h)
         return np.tanh(out) if self.output == "tanh" else np.clip(out, -1, 1)
+
+    def drive(self, state):
+        return self.W_in @ self.hidden(state)
 
     def readout(self, h):
         return self.W_out @ h
@@ -88,3 +91,18 @@ class SARReadoutActuator(SARActuator):
 
     def readout(self, h):
         return self.readout_gain * (h @ self.params)
+
+
+class SARBypassActuator(SARReadoutActuator):
+    def __init__(self, env, actuator_map, actuator_weights, **kargs):
+        super().__init__(env, actuator_map, actuator_weights, **kargs)
+        fixed = np.random.RandomState(kargs.get("sar_seed", 0) + 2)
+        self.W_raw = fixed.randn(self.units, self.num_inputs) / np.sqrt(self.num_inputs)
+        self.readout_gain = kargs.get("sar_readout_gain", 0.8)
+        self.touch_scale = np.ones(self.num_inputs)
+        self.touch_scale[: self.input_blocks[0]] = kargs.get("touch_gain", 1.0)
+
+    def drive(self, state):
+        if self.input_norm == "block_rms":
+            state = (state - self.input_mean) / self.input_scale
+        return self.W_raw @ (self.touch_scale * state)
