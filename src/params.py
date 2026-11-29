@@ -28,6 +28,7 @@ class Parameters(ParameterManager):
         grip_touch_gain=3.0,
         grip_basis_name=None,
         grip_policy_dim=None,
+        grip_actuator="linear",
         policy_winner="anchored",
         map_winner="anchored",
         map_update="adam",
@@ -151,6 +152,7 @@ class Parameters(ParameterManager):
         self.grip_touch_gain = grip_touch_gain
         self.grip_basis_name = grip_basis_name
         self.grip_policy_dim = grip_policy_dim
+        self.grip_actuator = grip_actuator
         self.policy_winner = policy_winner
         self.map_winner = map_winner
         self.map_update = map_update

@@ -24,6 +24,7 @@ class SMAgent:
             norm_name=self.params.grip_norm_name,
             touch_gain=self.params.grip_touch_gain,
             basis_name=self.params.grip_basis_name,
+            actuator=self.params.grip_actuator,
             input_blocks=(self.params.somatosensory_size, self.params.proprioception_size, 2),
             *args,
             **kargs
