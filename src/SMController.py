@@ -86,6 +86,10 @@ class SMController:
         self.curr_lr = None
         self.reach_cov = None
         self.reach_basis = None
+        self.primitives = None
+        self.last_primitive = None
+        if self.params.policy_primitives_file:
+            self.primitives = np.load(self.params.policy_primitives_file)
         self.policy_baseline = None
 
         self.base_policy_noise = self.params.base_policy_noise
@@ -193,6 +197,24 @@ class SMController:
             "local_incompetence": local_incompetence,
         }
 
+    def sample_primitives(self, policies, local_incompetence):
+        """With probability local_incompetence * policy_primitives_frac a policy is drawn around one of the primitives (uniformly chosen) instead of the noisy prototype."""
+        if self.primitives is None:
+            return policies
+        n = len(policies)
+        if n == 0:
+            self.last_primitive = np.full(0, -1)
+            return policies
+        if self.max_policy_noise == 0.0 and self.base_policy_noise == 0.0:
+            self.last_primitive = np.full(n, -1)
+            return policies
+        explore = self.rng.rand(n) < np.ravel(local_incompetence)
+        chosen = explore & (self.rng.rand(n) < self.params.policy_primitives_frac)
+        idx = self.rng.randint(len(self.primitives), size=n)
+        drawn = self.primitives[idx] + self.params.policy_primitives_sigma * self.rng.randn(*policies.shape)
+        self.last_primitive = np.where(chosen, idx, -1)
+        return np.where(chosen[:, None], drawn, policies)
+
     def getPoliciesFromPointsWithNoise(self, points):
         policies, representations = self.getPoliciesFromPoints(points)
         goal_competence = self.predict.spread(representations)
@@ -220,6 +242,7 @@ class SMController:
             floor = self.params.policy_noise_floor
             noise = np.sqrt(1 - floor) * sub + np.sqrt(floor) * noise
         policies = policies + noise_sigma * noise
+        policies = self.sample_primitives(policies, comp_dict["local_incompetence"])
 
         return (
             policies,

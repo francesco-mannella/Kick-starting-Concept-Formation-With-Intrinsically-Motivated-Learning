@@ -85,7 +85,11 @@ class Parameters(ParameterManager):
         gentle_bonus=0.0,
         gentle_limit=1.5,
         gentle_hold=3,
-        policy_prune=0.0,
+        gentle_relative=False,
+        policy_prune=0.1,
+        policy_primitives_file="",
+        policy_primitives_sigma=0.3,
+        policy_primitives_frac=0.5,
         early_measures=False,
         early_steps=(10, 20),
         touch_incr_th=0.0,
@@ -209,7 +213,11 @@ class Parameters(ParameterManager):
         self.gentle_bonus = gentle_bonus
         self.gentle_limit = gentle_limit
         self.gentle_hold = gentle_hold
+        self.gentle_relative = gentle_relative
         self.policy_prune = policy_prune
+        self.policy_primitives_file = policy_primitives_file
+        self.policy_primitives_sigma = policy_primitives_sigma
+        self.policy_primitives_frac = policy_primitives_frac
         self.early_measures = early_measures
         self.early_steps = list(early_steps)
         self.touch_incr_th = touch_incr_th

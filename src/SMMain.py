@@ -116,6 +116,13 @@ def gentle_bonus_value(params, window_effort, bilateral):
     return mean, params.gentle_bonus * max(0.0, 1.0 - mean / params.gentle_limit)
 
 
+def relative_effort(params, effort, joints):
+    """With gentle_relative the effort is divided by the summed absolute claw angles actually reached, so it measures overshoot of the command independently of object size."""
+    if not getattr(params, "gentle_relative", False) or effort is None:
+        return effort
+    return effort / max(float(np.abs(np.asarray(joints)[3:7]).sum()), 1e-6)
+
+
 def smooth_effort(alpha, effort, previous):
     """Exponential average of the claw effort within a contact bout; the first step of a bout (previous is NaN) is raw."""
     if alpha >= 1.0 or previous is None or np.isnan(previous):
@@ -577,6 +584,7 @@ class Main:
             "batch_effort_s": np.full([n_episodes, self.params.stime], np.nan),
             "batch_gentle": np.full([n_episodes, self.params.stime, 3], np.nan),
             "policy_extra": np.zeros([n_episodes, self.params.stime]),
+            "batch_prim": np.zeros([n_episodes, self.params.stime]),
             "policy_used": np.zeros([n_episodes, self.params.stime, self.params.grip_hidden]),
             "batch_p": np.zeros(
                 [
@@ -727,6 +735,15 @@ class Main:
                 metrics["gentle_bilateral"] = float(gentle[evaluated, 1].mean())
                 metrics["gentle_bonus"] = float(gentle[evaluated, 2].mean())
                 metrics["gentle_bonus_rate"] = float((gentle[evaluated, 2] > 0).mean())
+            for context in np.unique(contexts):
+                g_ctx = controller.model_data["batch_gentle"][contexts == context].reshape(-1, 3)
+                g_ctx = g_ctx[~np.isnan(g_ctx[:, 0])]
+                if g_ctx.size:
+                    metrics[f"gentle_effort_ctx{int(context)}"] = float(g_ctx[:, 0].mean())
+                    metrics[f"gentle_bonus_ctx{int(context)}"] = float(g_ctx[:, 2].mean())
+                    bil = g_ctx[g_ctx[:, 1] > 0]
+                    if bil.size:
+                        metrics[f"gentle_effort_bilateral_ctx{int(context)}"] = float(bil[:, 0].mean())
         if self.params.touch_overload > 0:
             effort = np.nan_to_num(controller.model_data["batch_effort_s"], nan=0.0)
             over = effort > self.params.touch_overload
@@ -837,7 +854,7 @@ class Main:
             controller.model_data["batch_v"][episode, t - 1, :] = state[
                 "VISUAL_SENSORS"
             ].ravel()
-            effort = state.get("TOUCH_EFFORT")
+            effort = relative_effort(self.params, state.get("TOUCH_EFFORT"), state["JOINT_POSITIONS"])
             if effort is not None and np.any(np.asarray(state["TOUCH_SENSORS"]) > 0):
                 previous = controller.model_data["batch_effort_s"][episode, t - 2] if t >= 2 else np.nan
                 effort_s = smooth_effort(self.params.touch_overload_alpha, effort, previous)
@@ -1209,6 +1226,8 @@ class Main:
                     data["batch_g"][success_mask, t:, :] = goals[:, None, :]
                     data["batch_c"][success_mask, t:, :] = competences[:, None, :]
                     data["batch_log"][success_mask, t:, :] = lcompetences[:, None, :]
+                    if controller.last_primitive is not None:
+                        data["batch_prim"][success_mask, t:] = controller.last_primitive[:, None] + 1
 
         if self.params.match_abs_bonus > 0:
             max_match = max_match + self.params.match_abs_bonus * abs_max * (max_match > 0)
@@ -1311,6 +1330,7 @@ class Main:
                 "batch_effort_s",
                 "batch_gentle",
                 "policy_extra",
+                "batch_prim",
                 "policy_used",
                 "batch_p",
                 "batch_a",
@@ -1356,6 +1376,8 @@ class Main:
             if self.params.touch_overload > 0:
                 trajectories["effort"] = controller_out.model_data["batch_effort"][i, :]
                 trajectories["effort_s"] = np.nan_to_num(controller_out.model_data["batch_effort_s"][i, :], nan=0.0)
+            if self.params.policy_primitives_file:
+                trajectories["prim"] = controller_out.model_data["batch_prim"][i, :] - 1
             trajectories.drop("index_", axis=1, inplace=True)
 
             trajectories["prototype_x"] = controller_out.model_data["g_p"][i, :, 0]
@@ -1677,6 +1699,11 @@ class Main:
                     "match_value_p": mvpm[:, 2].copy(),
                     "match_value_a": mvpm[:, 3].copy(),
                     "sensory_change": matches.reshape(-1).copy(),
+                    **(
+                        {"prim": self.controller.model_data["batch_prim"].reshape(-1) - 1}
+                        if self.controller.primitives is not None
+                        else {}
+                    ),
                 }
             )
 

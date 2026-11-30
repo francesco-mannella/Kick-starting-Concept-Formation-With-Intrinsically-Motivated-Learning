@@ -6,8 +6,8 @@ import numpy as np
 
 from params import Parameters
 from touch_layout import SKETCH, inner_slices
-from SMController import prune_policies
-from SMMain import SensoryMotorCircle, gentle_bonus_value, held_onsets, near_record_match, smooth_effort, touch_grade, touch_input, touch_map_size, touch_overloaded
+from SMController import SMController, prune_policies
+from SMMain import SensoryMotorCircle, gentle_bonus_value, held_onsets, near_record_match, relative_effort, smooth_effort, touch_grade, touch_input, touch_map_size, touch_overloaded
 
 
 def touch(**active):
@@ -183,6 +183,46 @@ def test_gentle_bonus_value():
     assert np.isnan(mean) and bonus == 0.0  # no contact in the window
 
 
+def test_relative_effort():
+    p = Parameters(gentle_relative=True)
+    joints = np.array([0.1, 0.2, 0.3, -0.4, -0.2, 0.4, 0.2])  # claw joints are 3:7
+    assert np.isclose(relative_effort(p, 0.6, joints), 0.6 / 1.2)
+    assert relative_effort(Parameters(), 0.6, joints) == 0.6  # off: raw effort
+    assert relative_effort(p, None, joints) is None
+    assert np.isfinite(relative_effort(p, 0.1, np.zeros(7)))  # fully open fingers: no division by zero
+    assert Parameters().gentle_relative is False
+
+
+def test_primitive_sampler():
+    prims = np.stack([np.full(375, v) for v in (1.0, 2.0, 3.0)])
+
+    def fake(frac, sigma, noise=(0.01, 20.0)):
+        params = Parameters(policy_primitives_sigma=sigma, policy_primitives_frac=frac)
+        return types.SimpleNamespace(primitives=prims, rng=np.random.RandomState(0), params=params, base_policy_noise=noise[0],
+                                     max_policy_noise=noise[1], last_primitive=None)
+
+    policies = np.zeros((600, 375))
+    inc = np.ones(600)
+    f = fake(1.0, 0.01)
+    out = SMController.sample_primitives(f, policies, inc)
+    assert set(np.unique(f.last_primitive)) == {0, 1, 2}
+    for k in range(3):
+        assert np.allclose(out[f.last_primitive == k].mean(), k + 1, atol=0.01)  # centred on the primitive
+        assert np.isclose(out[f.last_primitive == k].std(), 0.01, rtol=0.1)  # with the primitive sigma
+    f = fake(0.0, 0.01)
+    assert np.array_equal(SMController.sample_primitives(f, policies, inc), policies) and (f.last_primitive == -1).all()  # frac 0: unchanged
+    f = fake(1.0, 0.01)
+    assert np.array_equal(SMController.sample_primitives(f, policies, np.zeros(600)), policies) and (f.last_primitive == -1).all()  # competent: exploit
+    f = fake(1.0, 0.01, noise=(0.0, 0.0))
+    assert np.array_equal(SMController.sample_primitives(f, policies, inc), policies)  # noise disabled (evaluation): no primitives
+    f = fake(1.0, 0.01)
+    assert SMController.sample_primitives(f, policies[:0], inc[:0]).shape == (0, 375) and len(f.last_primitive) == 0  # no policy chosen this step
+    f = fake(0.5, 0.01)
+    SMController.sample_primitives(f, policies, inc)
+    assert 0.4 < (f.last_primitive >= 0).mean() < 0.6
+    assert Parameters().policy_primitives_file == "" and Parameters().policy_primitives_frac == 0.5
+
+
 def test_reset_restores_nan_arrays():
     import types
 
@@ -245,7 +285,7 @@ def test_circle_buffers_the_used_units():
     circle.step(FakeEnv(), agent, {})
     circle.step(FakeEnv(), agent, {})
     assert np.where(circle.used_mask(0.1) > 0)[0].tolist() == [7]  # a new buffer starts after the reset
-    off = _types.SimpleNamespace(params=Parameters(), rng=np.random.default_rng(0))
+    off = _types.SimpleNamespace(params=Parameters(policy_prune=0.0), rng=np.random.default_rng(0))
     circle = SensoryMotorCircle(off, action_steps=1)
     circle.step(FakeEnv(), FakeAgent([first]), {})
     assert circle.used is None  # default: nothing is recorded
@@ -260,7 +300,7 @@ def test_prune_policies():
     assert out[0].reshape(75, 5)[:10].all() and not out[0].reshape(75, 5)[10:].any()  # unused rows zeroed
     assert (out[1] == 1).all()  # no mask for this row: kept
     assert out[2].reshape(75, 5)[5].all() and out[2].sum() == 5
-    assert Parameters().policy_prune == 0.0
+    assert Parameters().policy_prune == 0.1
 
 
 def test_grasp3t_layout():
@@ -295,6 +335,8 @@ if __name__ == "__main__":
     test_sketch_layout_groups()
     test_sketch_layout_plot_points()
     test_gentle_bonus_value()
+    test_relative_effort()
+    test_primitive_sampler()
     test_reset_restores_nan_arrays()
     test_actuator_records_last_activity()
     test_circle_buffers_the_used_units()
