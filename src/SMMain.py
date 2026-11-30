@@ -2159,6 +2159,11 @@ class Main:
                     "match_value_p": mvpm[:, 2].copy(),
                     "match_value_a": mvpm[:, 3].copy(),
                     "sensory_change": matches.reshape(-1).copy(),
+                    **(
+                        {"prim": self.controller.model_data["batch_prim"].reshape(-1) - 1}
+                        if self.controller.primitives is not None
+                        else {}
+                    ),
                 }
             )
 
@@ -2196,6 +2201,11 @@ class Main:
                     "match_value_p": mvpm_par[:, 2].copy(),
                     "match_value_a": mvpm_par[:, 3].copy(),
                     "sensory_change": matches_par.reshape(-1).copy(),
+                    **(
+                        {"prim": self.controller_par.model_data["batch_prim"].reshape(-1) - 1}
+                        if self.controller_par.primitives is not None
+                        else {}
+                    ),
                 }
             )
 

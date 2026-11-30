@@ -24,6 +24,7 @@ def parse_arguments():
     parser.add_argument("-o", "--opt", action="append", default=[], metavar="KEY=VALUE")
     parser.add_argument("--stages", default="parasite,former", help="Comma separated subset of parasite,former")
     parser.add_argument("--min-free-gb", type=float, default=8.0)
+    parser.add_argument("--max-parallel", type=int, default=0, help="Maximum concurrent runs (0: unlimited)")
     parser.add_argument("--force", action="store_true", help="Delete incomplete run folders")
     return parser.parse_args()
 
@@ -102,6 +103,8 @@ if __name__ == "__main__":
                     continue
                 if not ready(mode, seed):
                     continue
+                if args.max_parallel and len(running) >= args.max_parallel:
+                    break
                 if lr.is_done(root, mode, seed, args.epochs):
                     pending.remove(item)
                     state[item] = "done"
