@@ -26,6 +26,7 @@ class Parameters(ParameterManager):
         grip_out_fn="tanh",
         grip_norm_name="data/StoredGripActuatorNorm_v3",
         grip_touch_gain=3.0,
+        grip_posture_split=False,
         grip_basis_name=None,
         grip_policy_dim=None,
         policy_winner="anchored",
@@ -153,6 +154,7 @@ class Parameters(ParameterManager):
         self.grip_out_fn = grip_out_fn
         self.grip_norm_name = grip_norm_name
         self.grip_touch_gain = grip_touch_gain
+        self.grip_posture_split = grip_posture_split
         self.grip_basis_name = grip_basis_name
         self.grip_policy_dim = grip_policy_dim
         self.policy_winner = policy_winner

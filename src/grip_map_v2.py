@@ -9,6 +9,7 @@ from SMEnv import SMEnv
 
 SENSOR_GROUPS = [slice(10 * g, 10 * g + 10) for g in range(4)]
 BLOCKS = [(0, 40), (40, 45), (45, 47)]
+SPLIT_BLOCKS = [(0, 40), (40, 43), (43, 45), (45, 47)]
 
 
 def collect_babbling(env, trials, stime, rng, near_steps=10):
@@ -74,9 +75,10 @@ def block_stats(data):
     return mean, scale
 
 
-def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=50000):
-    """Trains normalised block maps; returns the 47 x (3 * side^2) map and stats."""
+def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=50000, split_posture=False):
+    """Trains normalised block maps; returns the 47 x (n_blocks * side^2) map and stats."""
     units = side * side
+    blocks = SPLIT_BLOCKS if split_posture else BLOCKS
     mean, scale = block_stats(data)
     frames = data["touch"][data["touch"].sum(1) > 0]
     if balance:
@@ -88,9 +90,10 @@ def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=500
     if "near" in data and data["near"].any():
         near = data["posture"][data["near"]]
         posture = np.vstack([subset(near)[: max_frames // 2], posture[: max_frames // 2]])
-    sources = [frames, posture, subset(data["eye"])]
-    weights = np.zeros((47, 3 * units))
-    for b, ((lo, hi), x) in enumerate(zip(BLOCKS, sources)):
+    eye = subset(data["eye"])
+    sources = [frames, posture[:, :3], posture[:, 3:], eye] if split_posture else [frames, posture, eye]
+    weights = np.zeros((47, len(blocks) * units))
+    for b, ((lo, hi), x) in enumerate(zip(blocks, sources)):
         z = ((x - mean[lo:hi]) / scale[lo:hi]).astype(np.float32)
         weights[lo:hi, b * units : (b + 1) * units] = PrototypeGenerator(hi - lo, units, z)()
 
@@ -98,9 +101,10 @@ def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=500
     z_all = ((everything - mean) / scale)[rng.choice(len(everything), min(len(everything), 20000), replace=False)]
     coords = np.stack(np.meshgrid(np.arange(side), np.arange(side))).reshape(2, -1).T
     bumps = np.exp(-0.5 * ((coords[:, None] - coords[None]) ** 2).sum(-1) / (side / 5) ** 2)
-    stats = {"mean": mean, "scale": scale, "gain_linear": np.ones(3), "gain_wta_block": np.ones(3),
-             "gain_rbf_block": np.ones(3), "rbf_sigma": np.ones(3)}
-    for b, (lo, hi) in enumerate(BLOCKS):
+    n = len(blocks)
+    stats = {"mean": mean, "scale": scale, "gain_linear": np.ones(n), "gain_wta_block": np.ones(n),
+             "gain_rbf_block": np.ones(n), "rbf_sigma": np.ones(n)}
+    for b, (lo, hi) in enumerate(blocks):
         proto = weights[lo:hi, b * units : (b + 1) * units]
         z = z_all[:, lo:hi]
         stats["gain_linear"][b] = 1 / np.sqrt(((z @ proto) ** 2).mean())
@@ -140,6 +144,7 @@ def parse_arguments():
     b.add_argument("--side", type=int, default=5)
     b.add_argument("--seed", type=int, default=0)
     b.add_argument("--no-balance", action="store_true")
+    b.add_argument("--split-posture", action="store_true", help="separate arm (3) and gripper (2) posture blocks")
     b.add_argument("--synthetic-frac", type=float, default=0.0)
     b.add_argument("--out-map", required=True)
     b.add_argument("--out-norm", required=True)
@@ -155,6 +160,7 @@ if __name__ == "__main__":
         np.savez(args.out, **collect_babbling(SMEnv(args.seed, params), args.trials, args.stime, rng))
     else:
         weights, stats = build_maps(load_data(args.data), args.side, rng,
-                                    balance=not args.no_balance, synthetic_frac=args.synthetic_frac)
+                                    balance=not args.no_balance, synthetic_frac=args.synthetic_frac,
+                                    split_posture=args.split_posture)
         np.save(args.out_map, weights)
         np.savez(args.out_norm, **stats)
