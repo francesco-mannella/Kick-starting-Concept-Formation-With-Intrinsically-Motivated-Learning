@@ -82,7 +82,7 @@ def participation(x):
 def permute_units(units, label, rng):
     # permute labels over whole (epoch, episode) units so repeated policies of one episode stay together
     first = pd.DataFrame({"unit": units, "label": label}).groupby("unit").label.first()
-    mapping = dict(zip(first.index, rng.permutation(first.values)))
+    mapping = dict(zip(first.index, rng.permutation(first.to_numpy(copy=True))))
     return pd.Series(units).map(mapping).values
 
 
