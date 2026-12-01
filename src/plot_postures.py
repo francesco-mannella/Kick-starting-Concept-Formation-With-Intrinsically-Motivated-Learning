@@ -204,12 +204,12 @@ class RetinaPlot:
         side, _, channels = self.weights["visual"].shape[2:5]
         dummy = np.zeros((side, side))
         self.image = self.ax.imshow(
-            dummy, aspect="auto", cmap=plt.cm.gray_r if channels == 1 else None
+            dummy, aspect="auto", cmap=plt.cm.gray_r if channels == 1 else None, vmin=0.0, vmax=1.0
         )
 
     def update(self, px, py):
         retina = self.weights["visual"][py, px]
-        retina = (retina - retina.min()) / np.ptp(retina)
+        retina = np.clip(retina, 0.0, 1.0)
         if retina.shape[-1] == 1:
             retina = retina[..., 0]
         self.image.set_data(retina)
@@ -225,6 +225,9 @@ class MapPlot:
         self.map_type = map_type
         self.font_size = font_size
         self.markers = []
+        params = g.params
+        binary = getattr(params, "visual_binary", False)
+        self.tile = int(np.sqrt(params.visual_size // (1 if binary else 3))) * (4 if binary else 1)
         self._init_plot()
 
     def _init_plot(self):
@@ -247,8 +250,8 @@ class MapPlot:
             self.ax.set_xlim(-xrng * 0.05, xrng * 1.05)
             self.ax.set_ylim(-yrng * 0.05, yrng * 1.05)
         else:
-            self.ax.set_xlim(-xrng * 0.06, xrng * 1.05)
-            self.ax.set_ylim(yrng * 0.96, -yrng * 0.16)
+            self.ax.set_xlim(-0.5 - xrng * 0.05, -0.5 + xrng * 1.05)
+            self.ax.set_ylim(-0.5 + yrng * 1.05, -0.5 - yrng * 0.05)
 
         self._create_markers()
 
@@ -290,9 +293,10 @@ class MapPlot:
 
     def update(self, px, py, tx, ty, ax, ay):
         if self.map_type == "visual":
-            self._update_marker(0, np.array([py, 10 - 1 - px]) * 10 + 0.5, 10, 10, lw=2)
-            self._update_marker(1, np.array([ty, 10 - 1 - tx]) * 10 + 0.5, 10, 10)
-            self._update_marker(2, np.array([ay, 10 - 1 - ax]) * 10 + 0.5, 10, 10)
+            t = self.tile
+            self._update_marker(0, np.array([py, 10 - 1 - px]) * t + 0.5, t, t, lw=2)
+            self._update_marker(1, np.array([ty, 10 - 1 - tx]) * t + 0.5, t, t)
+            self._update_marker(2, np.array([ay, 10 - 1 - ax]) * t + 0.5, t, t)
         else:
             self._update_marker(0, np.array([py, px]) + 0.5, 1, 1, lw=2)
             self._update_marker(1, np.array([ty, tx]) + 0.5, 1, 1)
