@@ -59,4 +59,4 @@ print("\nCell Transfer Index (size x rotation structure kept from the intact run
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from size_effect import cti_headline
-cti_headline(os.path.expanduser("~/tmp/kss/ln/size_effect"), ["s16", "s16_shuf", "s16_const"])
+cti_headline(os.path.expanduser("~/tmp/kss/ln/size_effect"), ["s16", "s16_within", "s16_swap", "s16_shuf", "s16_const"])
