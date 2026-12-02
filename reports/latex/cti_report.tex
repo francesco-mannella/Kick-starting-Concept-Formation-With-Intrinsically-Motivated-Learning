@@ -1,0 +1,276 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{float}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\input{numbers.tex}
+
+\newcommand{\cti}{\mathrm{CTI}}
+\newcommand{\mitx}{\mathrm{MIT}}
+\graphicspath{{figures/}}
+
+\title{Measuring the policy dependence of object-driven movement:\\ the Cell Transfer Index and its mutual-information counterpart}
+\author{Project report, branch \texttt{grasp3t}}
+\date{2 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Counterfactual manipulations of the policy map (shuffling, swapping or averaging the policies stored in its prototypes) are used to ask whether the movement of the agent depends on what the map has learned. Until now such comparisons were summarised by the episode success rate, the touch share and the hit rate. We show that these measures do not answer the question: in a single illustrative run, shuffled policies reach a higher success rate than the intact ones. We introduce the \emph{Cell Transfer Index} (CTI), a scalar between 0 and 1 that measures how much of the object-specific movement of the intact agent (its dependence on object size and rotation) is preserved when its policies are manipulated, and a mutual-information counterpart, the \emph{MI transfer}, which measures how much object information survives irrespective of its code. Across 13 experimental conditions and \numNIntact{} trained agents, every manipulation removes most of the intact structure (CTI \numCtiShuf{} for shuffling all used prototypes, \numCtiSwap{} for swapping contexts, \numCtiConst{} for the constant mean policy, \numCtiEpZero{} for an untrained agent) and only shuffling within the context of each prototype keeps part of it (\numCtiWithin{}); the shuffle-based values depend on the random draw by about 0.1. The MI transfer shows that shuffled and swapped agents still carry about half of the object information (\numMitShuf{} and \numMitSwap{}), in a different code. A time course over 1500 training epochs shows that the intact movement is already decodable before any policy is learned, which means that decodability alone is not evidence of learning and that the intact-versus-manipulated gap is the relevant quantity. We discuss the limits of the measures.
+\end{abstract}
+
+\section{Introduction}
+The model associates objects with motor policies through a self-organising map of 100 prototypes. Each prototype stores a policy vector (the weights of the policy map) and is selected, given the object, through the sensory maps that share its grid index. A central claim of the project is that the movement the agent produces depends on the \emph{learned association} between object properties and prototype policies, and not only on the mechanics of the arm and the contact with the object.
+
+The natural test is counterfactual: the policies of the prototypes are replaced, the same episodes are run again, and the intact and manipulated agents are compared. The comparison was made with the success rate of the episodes, the share of episodes with a touch and the hit rate of the touches. These measures are inadequate for this purpose. The success rate counts the number of policy changes within an episode (at least two) and not the attainment of a goal, so that any set of policies that produces contact is successful; it is saturated in most runs; and none of the three says anything about \emph{how} the movement depends on the object. Table~\ref{tab:success} shows an example: with shuffled policies the success rate is not lower than with the intact ones.
+
+\begin{table}[H]
+\centering
+\input{tables/t5_success.tex}
+\caption{Legacy measures for one run (sweep 17PE, seed 100, epoch 1499, 36 evaluation episodes, one evaluation seed; average over the three contexts). The manipulated runs reach a success rate at least as high as the intact run, so success cannot separate them. This is a single-run illustration, not a statistic.}
+\label{tab:success}
+\end{table}
+
+The goal of this report is to define a scalar measure of the dependence of the movement on object size and rotation, to show that it separates intact from manipulated agents where the legacy measures do not, to describe a mutual-information counterpart that distinguishes loss of information from a change of code, and to state precisely what these measures do and do not show.
+
+\section{Evaluation protocol and manipulations}
+\subsection{Perturbed episode set}
+The standard evaluation of a trained run is deterministic (no motor noise, fixed environment seed), so that it produces only 18 distinct trajectories per run. All measures here use a fixed set of 180 perturbed episodes: 3 object sizes (small, medium, large) $\times$ 3 nominal object rotations ($0$, $22.5$, $45^\circ$) $\times$ 20 episodes per cell. In each episode the rotation is perturbed by a Gaussian with a standard deviation of $5^\circ$ and the object stretch by $5\%$. The draws are fixed (seed 12345), so that every run, and every manipulated version of a run, sees exactly the same episodes. For each episode the five joint degrees of freedom of the arm and claw ($d_1$--$d_5$) are recorded for steps 51--70, the first 20 steps after the policy onset, giving a vector of 100 numbers. Each episode carries one of the 9 cell labels (size $\times$ rotation).
+
+\subsection{Manipulations of the policy map}
+The policy map has 100 nodes. Each node stores a policy vector. Which node is selected for a given object is decided by the sensory maps and the policy map's goal point; the manipulations do not touch this selection. They only change \emph{which policy is stored in which node}, and the same episodes are then run again with the same random state. Only \emph{used} nodes are modified: nodes that win at least two segments in the intact run and are assigned the context in which they win most often. Unused nodes keep their policy. Four manipulations are considered:
+\begin{itemize}
+\item \textbf{Shuffle all:} the policies of the used nodes are randomly permuted among all used nodes;
+\item \textbf{Shuffle within context:} the policies are permuted only among used nodes with the same dominant context;
+\item \textbf{Swap:} the policies of the nodes of each context are replaced by policies drawn from the nodes of the next context;
+\item \textbf{Constant mean:} all used nodes receive the mean policy of the used nodes.
+\end{itemize}
+An untrained agent (epoch 0) is used as a further reference. Neither the data nor the labels are shuffled by these manipulations.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{f1_schematic}
+\caption{Scheme of the Cell Transfer Index. A decoder of the 9 size$\times$rotation cells is fitted on the joint trajectories of the intact agent; its cross-validated accuracy is the intact reference. Trajectories of the manipulated agent, produced on the same 180 episodes, are scored with the decoder fitted on all intact episodes, which is never refitted.}
+\end{figure}
+
+\section{The measures}
+\subsection{Cell Transfer Index}
+For each run (one seed) let $x_i\in\mathbb{R}^{100}$ be the trajectory of episode $i$ and $c_i\in\{1,\dots,9\}$ its cell. A decoder (principal component analysis to 10 components followed by a linear discriminant classifier) is evaluated in two ways.
+
+\paragraph{Intact reference.} The cross-validated accuracy $A_\text{intact}$ is obtained on the intact run only. The 180 episodes are shuffled once (fixed seed) and divided into 5 stratified folds of 36 episodes (4 per cell). In each of 5 rounds the pipeline (PCA included) is fitted on 4 folds (144 episodes) and predicts the held-out fold. Every episode is thus predicted once by a decoder that never saw it, and $A_\text{intact}$ is the fraction of correct predictions. The shuffle here only randomises the assignment of episodes to folds; it has nothing to do with the manipulation of the policies.
+
+\paragraph{Scoring a manipulated run.} A decoder is fitted once on all 180 intact episodes and applied, without refitting, to the 180 trajectories of the manipulated run; its accuracy is $A_\text{cond}$. The index is
+\begin{equation}
+\cti=\frac{A_\text{cond}-1/9}{A_\text{intact}-1/9}.
+\end{equation}
+$\cti=1$ means that the manipulated agent produces the object-specific movement of the intact agent; $\cti=0$ means that the intact decoder reads nothing from it. Values below 0 are possible, and values above 1 appear when the manipulation leaves the run unchanged (the decoder is then scored on episodes it was fitted on). The \emph{size kept} and \emph{rotation kept} indices are computed in the same way from the size and rotation parts of the predictions (chance $1/3$). Values are computed per seed and summarised by the mean and standard error over seeds.
+
+\subsection{MI transfer}
+The decoder output defines a channel. The confusion matrix between the true and the predicted cell gives the plug-in mutual information $\hat I(c;\hat c)$ in bits, a lower bound of $I(c;x)$ by the data-processing inequality. The plug-in estimate is biased upwards for 180 samples and a $9\times 9$ table, so the mean of a permutation null (100 permutations of the labels) is subtracted, $I'=\hat I-\overline{\hat I_\text{null}}$. The MI transfer is
+\begin{equation}
+\mitx=\frac{I'_\text{cond}}{I'_\text{intact}},
+\end{equation}
+where the intact term uses the cross-validated predictions and the manipulated term those of the fixed intact decoder. Restricting the labels to the size factor (3 classes, at most $\log_2 3=1.58$ bits) gives the information about the object size alone.
+
+\paragraph{Relation between CTI and MI transfer.} The two are complementary. CTI requires the manipulated movement to be the \emph{same function of the object} as in the intact agent. MI transfer requires it to carry information about the object \emph{in any code}. A manipulation that deterministically relabels the mapping (for example sending every small-object movement to the large-object movement) has $\cti\le 0$ and $\mitx=1$. The gap between the two therefore measures how much of the lost dependence is a change of code, and $1-\mitx$ how much is destroyed information. Because both use the same fixed decoder, neither separates a change of code from a shift of the trajectory distribution (Section~\ref{sec:limits}).
+
+\section{Alternatives that were rejected}
+Three simpler measures were tried (Table~\ref{tab:rejected}, Fig.~\ref{fig:rejected}).
+\begin{itemize}
+\item The share of the variance of the first principal component of the joint trajectories explained by size, with a permutation null, does not separate intact from shuffled runs: in MIN it is \numPcShareMinIntact\% intact versus \numPcShareMinShuf\% shuffled. Shuffling changes which policy is attached to a node but keeps the dependence of node selection on size, so a size effect remains.
+\item The consistency of the principal axis across seeds (mean absolute cosine) separates intact from shuffled runs but not from constant-mean ones.
+\item The success measures (Table~\ref{tab:success}) do not separate them either.
+\end{itemize}
+What the intact agent has and the manipulated agents lack is a specific mapping from object to movement. A decoder fitted on the intact mapping and tested on the manipulated run measures the preservation of exactly this mapping.
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{\input{tables/t4_rejected.tex}}
+\caption{Variance-based measures against CTI. The size share of PC1 variance (with excess over the permutation null, number of seeds with $p<.05$, mean cosine between seeds' PC1 axes) is similar or higher for shuffled runs than for intact ones, whereas CTI separates them. Mean over seeds.}
+\label{tab:rejected}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{f4_rejected}
+\caption{Size share of the PC1 variance (left) and CTI (right) for intact, shuffled and constant-mean runs; mean and s.e.m. over seeds.}
+\label{fig:rejected}
+\end{figure}
+
+\section{Results}
+\subsection{Thirteen conditions}
+Tables~\ref{tab:cti} and~\ref{tab:mit} and Fig.~\ref{fig:bycond} give CTI and MI transfer for 13 conditions (pilots and sweeps with different noise, bilateral touch, pruning, map splits and exploration settings), each with 1 to 10 seeds, in total \numNIntact{} trained agents. The cross-validated intact accuracy is between \numIntactAccMin{} and \numIntactAccMax{} (chance 0.11) and the intact mutual information about \numIntactMiMean{} bits (maximum $\log_2 9=3.17$), so the 9 cells are well separated in every condition.
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{\input{tables/t1_cti.tex}}
+\caption{Intact cross-validated accuracy and mutual information, and CTI of the four manipulations for each condition (mean over seeds). The intact CTI is 1 by construction.}
+\label{tab:cti}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{f2_cti_by_condition}
+\caption{CTI of the four manipulations for each condition; mean and s.e.m. over seeds.}
+\label{fig:bycond}
+\end{figure}
+
+Table~\ref{tab:pooled} pools all seeds. CTI is \numCtiShuf{} (s.e.m.\ \numCtiSemShuf) for shuffling all used prototypes, \numCtiSwap{} (\numCtiSemSwap) for the swap, \numCtiConst{} (\numCtiSemConst) for the constant mean and \numCtiEpZero{} (\numCtiSemEpZero) for the untrained agent. The shuffle within context keeps \numCtiWithin{} (\numCtiSemWithin). Every manipulation therefore removes most of the cell-specific movement, and the one that preserves the context identity of each prototype is the only one that keeps a substantial part of it, an order that agrees with the construction of the manipulations. The size-kept index is the one that most depends on the manipulation (\numSizeRetWithin{} within context, \numSizeRetSwap{} for the swap, where values below zero indicate a systematic relabelling of sizes).
+
+\begin{table}[H]
+\centering
+\resizebox{\textwidth}{!}{\input{tables/t3_pooled.tex}}
+\caption{Pooled over all seeds: mean (s.e.m.) of CTI, size and rotation kept, and MI transfer (9 cells and size only).}
+\label{tab:pooled}
+\end{table}
+
+\subsection{MI transfer}
+The MI transfer is larger than the CTI for every manipulation (Table~\ref{tab:mit}, Fig.~\ref{fig:cti-mit}), by about 0.5 for the shuffles and the swap and by less than 0.2 for the constant mean policy and the untrained agent: \numMitShuf{} for the shuffle over all prototypes, \numMitWithin{} within context, \numMitSwap{} for the swap, \numMitConst{} for the constant mean and \numMitEpZero{} for the untrained agent. Shuffled and swapped agents therefore still select different prototypes for different objects, so that the movement still discriminates the objects, but the movement produced is not the intact one: about half of the object information survives in a different code. The constant mean policy and the untrained agent lose most of it, as expected, since their movement no longer depends on the prototype that is selected.
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{\input{tables/t2_mit.tex}}
+\caption{MI transfer for the 9 cells (left four columns) and for size only (right four columns), mean over seeds.}
+\label{tab:mit}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{f3_cti_vs_mit}
+\caption{CTI against MI transfer for each condition and manipulation (mean over seeds), and the untrained agent. Points above the diagonal retain information in a code other than that of the intact agent.}
+\label{fig:cti-mit}
+\end{figure}
+
+\subsection{Robustness}
+The conclusion does not depend on the choices of the decoder (Table~\ref{tab:robust}). Over decoders (PCA to 5, 10 or 20 components with a linear discriminant; standardisation, PCA to 10 and a nearest-centroid classifier) and windows (steps 51--70, 51--60, 61--70) the mean CTI of the shuffle and constant-mean manipulations in MIN and sweep 16 stays between 0.00 and 0.24, against 1 for the intact run, and deviates from the default setting by at most \numRobMax{} (the exact value is setting dependent at this level).
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{\input{tables/t6_robust.tex}}
+\caption{Mean CTI over 10 seeds under alternative decoders and windows.}
+\label{tab:robust}
+\end{table}
+
+\subsection{Time course during training}
+The MIN sweep (10 seeds) was re-evaluated at \numTcEpochs{} checkpoints, every 50 epochs from 0 to 1499, with all manipulations. Fig.~\ref{fig:tc} shows the CTI and the intact accuracy. From epoch 50 on the mean CTI is \numTcCtiShuffle{} for shuffling all prototypes, \numTcCtiWithin{} within context, \numTcCtiSwap{} for the swap and \numTcCtiConstant{} for the constant mean; the corresponding MI transfer values are \numTcMitShuffle{}, \numTcMitWithin{}, \numTcMitSwap{} and \numTcMitConstant{} (Fig.~\ref{fig:tcmit}). At epoch 0 the manipulations hardly change the movement and CTI is high (\numTcCtiZeroShuffle{} for the shuffle, \numTcCtiZeroWithin{} within context), so that the gap between intact and manipulated runs opens within the first 50 epochs, as the policies of the prototypes become different from each other.
+
+\paragraph{Dependence on the random draw.} The shuffle-all and within-context manipulations use a single random permutation per run. A first re-evaluation of the same MIN checkpoints with a different permutation gave a mean CTI (epochs $\ge 50$) of 0.03 for shuffling all prototypes against \numTcCtiShuffle{} here, and 0.25 against \numTcCtiWithin{} within context; swap ($-0.05$ against \numTcCtiSwap) agrees better, and the constant mean policy is deterministic (0.04 in both). The per-seed difference between the two draws is 0.11 on average for the shuffle over all prototypes (correlation of the per-seed means 0.21) and 0.09 within context. The standard errors reported in this report reflect the variation between seeds, not between draws, and the level of the shuffle-based values is correspondingly uncertain by about 0.1. All draws remain far below the intact value 1 and the qualitative ordering is the same.
+
+The intact decoding accuracy is \numTcAccZero{} already at epoch 0 and stays between \numTcAccMin{} and \numTcAccMax{} for the whole training. The intact movement is thus decodable before any policy is learned.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{f5_timecourse_cti}
+\caption{MIN sweep, 10 seeds, 31 checkpoints. Left: CTI of the four manipulations (mean $\pm$ s.d.). Right: cross-validated decoding accuracy of the intact run; the dashed line is chance.}
+\label{fig:tc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{f6_timecourse_mit}
+\caption{MIN sweep: MI transfer of the four manipulations for the 9 cells (left) and for size only (right); mean $\pm$ s.d. over seeds.}
+\label{fig:tcmit}
+\end{figure}
+
+\subsection{Why the intact movement is decodable at epoch 0}
+For one seed (MIN, seed 100) we inspected the checkpoints at epochs 0 and 1499 (Fig.~\ref{fig:epoch0}). At epoch 0 the 36 evaluation episodes select only 2 distinct nodes, and 4 nodes qualify as used in the 180 perturbed episodes (21 at epoch 1499; 16 chosen nodes in the 36 evaluation episodes). The policies of the used nodes are nearly identical: their spread is \numSpreadRatioZero{} of their norm, against \numSpreadRatioLate{} at epoch 1499. Replacing them by shuffled or averaged policies changes the trajectories very little at epoch 0 (mean absolute change 0.07 and 0.03) and much more after learning (0.28 and 0.13). The manipulated run is then almost the intact run, which explains the high CTI at the first epoch.
+
+Even so, the intact movement is already decodable. Two sources can contribute at epoch 0: the mechanics and the touch feedback of the loop (the arm meets objects of different size and rotation at different places) and the object-dependent selection among a few prototypes whose policies differ slightly. The present data do not allow us to apportion the two. What the epoch-0 result shows is that decodability of the movement is not, by itself, evidence of a learned mapping, and that the policy-driven part is what disappears when the policies are replaced, that is the gap between the intact and manipulated runs.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{f7_epoch0}
+\caption{MIN, seed 100, epochs 0 and 1499. Left: spread of the used prototype policies relative to their norm. Centre: mean absolute change of the joint trajectories under shuffling all used prototypes and under the constant mean. Right: nodes chosen in the 36 evaluation episodes and nodes qualifying as used in the 180 perturbed episodes. Single seed.}
+\label{fig:epoch0}
+\end{figure}
+
+\subsection{Relation to task success}
+CTI is not a proxy for task success. In MIN, seed 107 failed the task (success 0.17, touch share 0.23), yet its intact decoding accuracy is \numAccOneZeroSeven{}, within the range of the other seeds (\numAccOthersMin{} to \numAccOthersMax{}); the rank correlation of the accuracy with the touch share across seeds is \numRhoOneZeroSeven{} (Fig.~\ref{fig:seed107}). The measures describe how the movement depends on the learned map, which is the quantity the counterfactual experiments probe, and not whether the task is solved.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{f10_seed107}
+\caption{MIN, intact decoding accuracy against the share of episodes with a touch; labels are seeds, the failed seed 107 is orange.}
+\label{fig:seed107}
+\end{figure}
+
+\section{Are the cells real classes of behaviour?}
+The cross-validated accuracy shows that on average the cell label is predictable from held-out trajectories. A stronger statement, that each of the 9 cells is a separable class of behaviour, requires a per-class check. Fig.~\ref{fig:perclass} gives the recall of each cell and the mean confusion matrix over all intact runs. The mean recall is \numPerClassMean{} (chance 0.11) and the lowest cell recall of a run \numPerClassMin{} on average; on average \numPerClassAbove{} of the 9 cells have a recall significantly above chance in a binomial test with 20 episodes per cell (Table~\ref{tab:perclass}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{f8_per_class}
+\caption{Left: recall of each cell for the intact cross-validated decoder, mean and s.e.m.\ over all intact runs, by object size and rotation. Right: mean row-normalised confusion matrix; cells are labelled by size (S, M, L) and rotation in degrees.}
+\label{fig:perclass}
+\end{figure}
+
+Because the 9 classes are defined by the experimenter, an unsupervised check was added: the trajectories were clustered without labels (PCA to 10 components, $k$-means with $k=9$, and $k=3$ against the size and against the rotation labels) and compared with the labels using the adjusted Rand index (ARI) and a permutation null (Fig.~\ref{fig:clustering}). The mean ARI is \numAriNine{} for the 9 cells (\numPNine\% of the runs above the null at $p<.05$), \numAriSize{} for size (\numPSize\%) and \numAriRot{} for rotation (\numPRot\%). The unsupervised clusters thus agree with the cells clearly better than chance, moderately for the cells and for size and only weakly for rotation: the 9 cells are separable by a supervised decoder, but only partly recovered without labels.
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{\input{tables/t7_perclass.tex}}
+\caption{Per-class check of the intact decoder and unsupervised clustering against the labels (mean ARI, with the share of runs with $p<.05$ against the permutation null in brackets).}
+\label{tab:perclass}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{f9_clustering}
+\caption{Adjusted Rand index between unsupervised $k$-means clusters of the intact trajectories and the cell, size and rotation labels. One point per run; the bar is the mean.}
+\label{fig:clustering}
+\end{figure}
+
+\section{Use in the project}
+\begin{itemize}
+\item \textbf{Offline analysis} (\texttt{size\_effect.py analyze|report|summary}): CTI and MI transfer tables are the first block of every report. New conditions are exported with \texttt{export --policy <kind>} and tagged \texttt{<tag>\_const|\_shuf|\_swap|\_within|\_ep0}.
+\item \textbf{Counterfactual statistics} (\texttt{policy\_stats.py --counterfactual}): the CTI table of the four manipulations is printed first and written to \texttt{<out>\_cti.csv}; success, match, touch and hit rate remain in a secondary legacy block.
+\item \textbf{Training} (\texttt{-o cti\_measures=True}): the metrics \texttt{eval\_cti\_*} are logged at every evaluation epoch (2--3 minutes per evaluation).
+\item \textbf{Figures} (\texttt{plot\_fig567.py}): Fig.~8 shows the CTI panels and Fig.~9 the CTI of the four manipulations on a single axis.
+\end{itemize}
+
+\section{Limitations}\label{sec:limits}
+\begin{itemize}
+\item \textbf{Decodability is not learning.} The intact movement is decodable at epoch 0, so the absolute accuracy of the intact decoder is not a learning signal. Only the difference between intact and manipulated runs is.
+\item \textbf{CTI measures preservation of a code, not loss of information.} A fixed decoder is sensitive to any shift of the manipulated trajectories (offset, scale, variance), not only to a loss of the object dependence. The MI transfer is also computed with the fixed decoder and does not remove this ambiguity. Checks that would: a decoder refitted within each manipulated run, standardised trajectories, and a control that matches the variance of the intact trajectories to that of the manipulated run. None was run.
+\item \textbf{The classes are experimenter-defined.} The per-class and clustering analyses show separability of the cells on average; they do not show that every cell is a distinct behaviour in every run.
+\item \textbf{Joint space.} The measures use joint trajectories and a window of 20 steps after the onset, not the tip kinematics, and do not consider later contacts.
+\item \textbf{One random draw per run.} Shuffle all, within context and swap use a single random draw; two draws gave mean CTI values differing by up to about 0.1 (time-course section); several draws per run should be averaged (the code supports it).
+\item \textbf{Sampling.} There are 20 episodes per cell and a single random cross-validation split; the intact accuracy of a single seed has a standard error of about 0.03, and the CTI of a seed varies by 0.05--0.10 around its condition mean. Conclusions are drawn on means over seeds.
+\item \textbf{Used nodes.} Manipulations act on nodes that win at least two segments in the intact run; other nodes can still be selected and are not modified, which matters at early epochs. The assignment of a context to a node, and the visual winner used elsewhere in the code, are open to question.
+\item \textbf{Epoch 0 and early epochs.} When no node qualifies as used, the manipulations leave the run unchanged and CTI can exceed 1 or be unreliable. The first epochs should not be interpreted.
+\end{itemize}
+Future work: a per-epoch comparison of how much the prototypes (weights) decode the context against how much the trajectories do, with the prototypes linked to contexts by clustering and labelling the clusters with the chosen members, which also covers the prototypes that are never selected.
+
+\appendix
+\section{Reproduction}
+All numbers and figures of this report are produced by \texttt{reports/latex/make\_figures.py} from the exports in \texttt{\~{}/tmp/kss/ln/size\_effect} (server) and the checkpoint re-evaluations of the MIN sweep. The code is in \texttt{src/size\_effect.py} (\texttt{cell\_transfer}, \texttt{perturbed\_cti}, \texttt{per\_cell\_recall}, \texttt{cluster\_agreement}) with tests in \texttt{src/test\_size\_effect.py}.
+\begin{verbatim}
+# export a control condition (example: shuffled MIN)
+python size_effect.py export --root ROOT --run "parasite_{seed}" \
+    --seeds 100-109 --epoch 1499 --tag smin_shuf --out OUT \
+    --policy shuffle_all_used
+python size_effect.py analyze --out OUT
+python size_effect.py report --out OUT --tag smin
+# CTI metrics of one checkpoint
+python backfill_cti.py ROOT parasite_100 EPOCH OUTDIR
+# figures, tables and numbers of this report
+python reports/latex/make_figures.py --backfill DIR_OF_JSONS \
+    --counterfactual CSV
+cd reports/latex && latexmk -pdf cti_report.tex
+\end{verbatim}
+The checkpoint re-evaluation script \texttt{backfill\_cti.py} is a scratch script that loads the saved model of each epoch folder and calls \texttt{perturbed\_cti}; the 310 outputs (10 seeds $\times$ 31 epochs) were stored on the compute machine, in the folder \texttt{cti\_backfill2} under \texttt{\~{}/tmp/kss/ln}.
+
+\end{document}

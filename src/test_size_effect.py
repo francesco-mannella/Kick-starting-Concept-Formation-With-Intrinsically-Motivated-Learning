@@ -1,6 +1,6 @@
 import numpy as np
 
-from size_effect import TERMS, analyze_seed, base_tag, cell_transfer, decompose, pc1
+from size_effect import TERMS, analyze_seed, base_tag, cell_labels, cell_transfer, cluster_agreement, decompose, pc1, per_cell_recall, reference_predictions
 
 CTX = np.repeat([1, 2, 3], 60)
 ROT0 = np.tile(np.repeat([0.0, 0.393, 0.785], 20), 3)
@@ -61,6 +61,31 @@ def test_cti_drops_when_size_and_rotation_mapping_is_permuted():
     same = cell_transfer(cells(), CTX, ROT0, cells(seed=7), n_perm=100)
     scrambled = cell_transfer(cells(), CTX, ROT0, cells(z_map=(1, 2, 0), r_map=(2, 0, 1), seed=7), n_perm=100)
     assert same["cti"] > 0.8 and scrambled["cti"] < 0.3 and scrambled["size_ret"] < 0.3 and scrambled["rot_ret"] < 0.3
+
+
+def test_mi_transfer_keeps_relabelled_structure_but_cti_does_not():
+    out = cell_transfer(cells(), CTX, ROT0, cells(z_map=(1, 2, 0), r_map=(2, 0, 1), seed=7), n_perm=50)
+    assert out["cti"] < 0.3 and out["mit"] > 0.6 and out["mit_size"] > 0.6
+
+
+def test_mi_transfer_is_one_for_intact_and_near_zero_for_unstructured():
+    same = cell_transfer(cells(), CTX, ROT0, None, n_perm=50)
+    none = cell_transfer(cells(), CTX, ROT0, cells(gain=0.0, seed=5), n_perm=50)
+    assert np.isclose(same["mit"], 1.0) and abs(none["mit"]) < 0.3
+
+
+def test_per_cell_recall_on_structured_and_unstructured_data():
+    lab = cell_labels(CTX, ROT0)
+    rec, conf = per_cell_recall(lab, reference_predictions(cells(), CTX, ROT0))
+    assert rec.shape == (9,) and conf.sum() == 180 and rec.mean() > 0.5 and rec.min() > 1 / 9
+    rec0, _ = per_cell_recall(lab, reference_predictions(cells(gain=0.0, seed=3), CTX, ROT0))
+    assert rec0.mean() < 0.3
+
+
+def test_cluster_agreement_detects_structure():
+    lab = cell_labels(CTX, ROT0)
+    assert cluster_agreement(cells(gain=2.0), lab, 9, np.random.default_rng(0), 50)["p_ari"] < 0.05
+    assert cluster_agreement(cells(gain=0.0, seed=4), lab, 9, np.random.default_rng(0), 50)["ari"] < 0.1
 
 
 def test_base_tag_maps_controls_to_intact():

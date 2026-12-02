@@ -30,11 +30,15 @@ PANELS8 = [
      ("Intact decoder accuracy (9 cells)", "eval_cti_acc_ref", (0, 1))],
 ]
 
+CTI_KINDS9 = [("Shuffle all", "shuffle", "#eb6834"), ("Shuffle within context", "within", "#1baf7a"),
+              ("Swap", "swap", "#7a5cc7"), ("Constant mean", "constant", "#2a78d6")]
+
 FIGURES = {
     5: [("agent", "parasite", "")],
     6: [("agent", "parasite", ""), ("parasite", "parasite", "_par")],
     7: [("agent", "parasite", ""), ("former parasite", "former", "")],
     8: [("agent", "parasite", ""), ("parasite", "parasite", "_par"), ("former parasite", "former", "")],
+    9: [("agent", "parasite", ""), ("parasite", "parasite", "_par"), ("former parasite", "former", "")],
     "6_noagent": [("parasite", "parasite", "_par")],
     "7_all": [("agent", "parasite", ""), ("parasite", "parasite", "_par"),
               ("former parasite", "former", "")],
@@ -68,7 +72,7 @@ def style(ax):
 
 
 def panel_rows(number):
-    if number == 8:
+    if number in (8, 9):
         return PANELS8
     return [PANELS]
 
@@ -83,12 +87,40 @@ def panel_tops(con):
     tops = {}
     for _, key, _ in PANELS:
         for number, series_list in FIGURES.items():
-            if number == 8:
+            if number in (8, 9):
                 continue
             for _, group, suffix in series_list:
                 mean, sd, _ = series(con, group, key + suffix)
                 tops[key] = max(tops.get(key, 0), (mean + sd).max())
     return tops
+
+
+def make_fig9(con, out_dir, table):
+    fig, ax = plt.subplots(figsize=(9, 5.2), facecolor=SURFACE)
+    style(ax)
+    ax.axhline(0, color=INK2, linewidth=0.8)
+    ax.set_title("Cell Transfer Index of the manipulated policies", color=INK, fontsize=12, loc="left")
+    ax.set_xlabel("Epoch", color=INK2, fontsize=10)
+    ax.set_ylabel("CTI (1 = intact, 0 = chance)", color=INK2, fontsize=10)
+    group = FIGURES[9][0][1]
+    nseeds = 0
+    for label, kind, color in CTI_KINDS9:
+        mean, sd, n = series(con, group, f"eval_cti_{kind}")
+        if mean.empty:
+            continue
+        nseeds = max(nseeds, n)
+        ax.fill_between(mean.index, mean - sd, mean + sd, color=color, alpha=0.12, linewidth=0)
+        ax.plot(mean.index, mean, color=color, linewidth=2.0, label=label)
+        table.extend((9, "CTI", label, step, m, s, n) for step, m, s in zip(mean.index, mean, sd))
+    ax.set_ylim(-0.3, 1.1)
+    ax.set_xlim(0, mean.index.max())
+    ax.legend(loc="upper right", frameon=False, labelcolor=INK, fontsize=10)
+    fig.text(0.01, 0.01, f"Mean and standard deviation over {nseeds} replications.", color=INK2, fontsize=8)
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    path = out_dir / "fig9.png"
+    fig.savefig(path, dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+    return path
 
 
 def make_figure(con, number, out_dir, table, tops):
@@ -114,7 +146,7 @@ def make_figure(con, number, out_dir, table, tops):
             handles[name] = line
             for step, m, s in zip(mean.index, mean, sd):
                 table.append((number, title, name, step, m, s, n))
-        ax.set_xlim(0, xmax[0] if number == 8 else 1500)
+        ax.set_xlim(0, xmax[0] if number in (8, 9) else 1500)
         if ylim:
             ax.set_ylim(*ylim)
         else:
@@ -147,17 +179,19 @@ if __name__ == "__main__":
     tops = panel_tops(con)
     groups = {g for (g,) in con.execute("SELECT DISTINCT grp FROM runs")}
     if "agent" in groups and not groups & {"parasite", "former"}:
-        FIGURES[8] = [("agent", "agent", "")]
-    FIGURES[8] = [(name, group, suffix) for name, group, suffix in FIGURES[8]
-                  if con.execute("SELECT COUNT(*) FROM metrics m JOIN runs r ON r.id = m.run_id WHERE r.grp = ? AND m.key = ?",
-                                 (group, "eval_cti_shuffle" + suffix)).fetchone()[0]] or FIGURES[8]
+        FIGURES[8] = FIGURES[9] = [("agent", "agent", "")]
+    for number in (8, 9):
+        key = "eval_cti_shuffle"
+        FIGURES[number] = [(name, group, suffix) for name, group, suffix in FIGURES[number]
+                           if con.execute("SELECT COUNT(*) FROM metrics m JOIN runs r ON r.id = m.run_id WHERE r.grp = ? AND m.key = ?",
+                                          (group, key + suffix)).fetchone()[0]] or FIGURES[number]
     for number in FIGURES:
         if args.only and str(number) not in args.only:
             continue
-        if number == 8 and not has_data(con, number):
-            print("fig8 skipped: no eval_cti_* metrics in the database (run with cti_measures=True)")
+        if number in (8, 9) and not has_data(con, number):
+            print(f"fig{number} skipped: no eval_cti_* metrics in the database (run with cti_measures=True)")
             continue
-        print(make_figure(con, number, out_dir, table, tops))
+        print(make_fig9(con, out_dir, table) if number == 9 else make_figure(con, number, out_dir, table, tops))
     columns = ["figure", "panel", "series", "epoch", "mean", "sd", "replications"]
     pd.DataFrame(table, columns=columns).to_csv(out_dir / "fig567_table.csv", index=False)
     print(out_dir / "fig567_table.csv")

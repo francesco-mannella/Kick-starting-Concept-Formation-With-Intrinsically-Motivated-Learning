@@ -108,10 +108,11 @@ def cti_metrics(cti):
     out = {}
     for _, r in cti.iterrows():
         if r.cond == "intact":
-            out["cti_acc_ref"] = r.acc_ref
+            out.update(cti_acc_ref=r.acc_ref, cti_mi_ref=r.mi_ref, cti_mi_size_ref=r.mi_size_ref)
         else:
             name = CTI_KINDS[r.cond]
-            out.update({f"cti_{name}": r.cti, f"cti_size_{name}": r.size_ret, f"cti_rot_{name}": r.rot_ret})
+            out.update({f"cti_{name}": r.cti, f"cti_size_{name}": r.size_ret, f"cti_rot_{name}": r.rot_ret,
+                        f"cti_mit_{name}": r.mit, f"cti_mit_size_{name}": r.mit_size})
     return out
 
 
@@ -217,23 +218,66 @@ def decoder():
     return make_pipeline(PCA(10), LinearDiscriminantAnalysis())
 
 
+MI_NULL_PERMS = 100
+
+
+def mi_bits(true, pred, k):
+    table = np.zeros((k, k))
+    np.add.at(table, (true, pred), 1)
+    p = table / table.sum()
+    expected = p.sum(1, keepdims=True) @ p.sum(0, keepdims=True)
+    nz = p > 0
+    return float((p[nz] * np.log2(p[nz] / expected[nz])).sum())
+
+
+def mi_excess(true, pred, k, rng):
+    return mi_bits(true, pred, k) - float(np.mean([mi_bits(rng.permutation(true), pred, k) for _ in range(MI_NULL_PERMS)]))
+
+
+def reference_predictions(d_ref, ctx, rot0, folds=5):
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+
+    lab = cell_labels(ctx, rot0)
+    return cross_val_predict(decoder(), d_ref.reshape(len(d_ref), -1), lab, cv=StratifiedKFold(folds, shuffle=True, random_state=0))
+
+
+def per_cell_recall(lab, pred, k=9):
+    conf = np.zeros((k, k))
+    np.add.at(conf, (lab, pred), 1)
+    return conf.diagonal() / conf.sum(1), conf
+
+
+def cluster_agreement(d, lab, k, rng, n_perm=200):
+    from sklearn.cluster import KMeans
+    from sklearn.decomposition import PCA
+    from sklearn.metrics import adjusted_mutual_info_score, adjusted_rand_score
+
+    x = PCA(10).fit_transform(d.reshape(len(d), -1))
+    cl = KMeans(k, n_init=10, random_state=0).fit_predict(x)
+    ari, ami = adjusted_rand_score(lab, cl), adjusted_mutual_info_score(lab, cl)
+    null = np.array([adjusted_rand_score(rng.permutation(lab), cl) for _ in range(n_perm)])
+    return dict(ari=ari, ami=ami, ari_null=float(null.mean()), p_ari=float((null >= ari).mean()))
+
+
 def cell_transfer(d_ref, ctx, rot0, d_cond=None, n_perm=1000, rng=None, folds=5):
     """Cell Transfer Index: how much of the size x rotation structure of the intact run (d_ref) a condition run (d_cond) keeps.
     A decoder of the 9 size x rotation cells is fitted on the intact run (steps 51-70, d1-d5); intact accuracy is cross-validated,
     the condition is scored with the decoder fitted on all intact episodes. CTI = (acc_cond - 1/9) / (acc_intact - 1/9)."""
-    from sklearn.model_selection import StratifiedKFold, cross_val_predict
-
     rng = rng or np.random.default_rng(0)
     lab = cell_labels(ctx, rot0)
     x_ref = d_ref.reshape(len(d_ref), -1)
-    ref_pred = cross_val_predict(decoder(), x_ref, lab, cv=StratifiedKFold(folds, shuffle=True, random_state=0))
+    ref_pred = reference_predictions(d_ref, ctx, rot0, folds)
     acc = lambda p: float((p == lab).mean())
     size_acc = lambda p: float((p // 3 == lab // 3).mean())
     rot_acc = lambda p: float((p % 3 == lab % 3).mean())
     pred = ref_pred if d_cond is None else decoder().fit(x_ref, lab).predict(d_cond.reshape(len(d_cond), -1))
     null = np.array([(pred == rng.permutation(lab)).mean() for _ in range(n_perm)]) if n_perm else np.array([np.nan])
     ref_cell, ref_size, ref_rot = acc(ref_pred), size_acc(ref_pred), rot_acc(ref_pred)
-    return dict(acc_cell=acc(pred), acc_ref=ref_cell, cti=(acc(pred) - CELL_CHANCE) / (ref_cell - CELL_CHANCE) if ref_cell > CELL_CHANCE else np.nan,
+    mi_ref, mi_size_ref = mi_excess(lab, ref_pred, 9, rng), mi_excess(lab // 3, ref_pred // 3, 3, rng)
+    mi_cell, mi_size = (mi_ref, mi_size_ref) if d_cond is None else (mi_excess(lab, pred, 9, rng), mi_excess(lab // 3, pred // 3, 3, rng))
+    return dict(mi_cell=mi_cell, mi_ref=mi_ref, mit=mi_cell / mi_ref if mi_ref > 0 else np.nan,
+                mi_size=mi_size, mi_size_ref=mi_size_ref, mit_size=mi_size / mi_size_ref if mi_size_ref > 0 else np.nan,
+                acc_cell=acc(pred), acc_ref=ref_cell, cti=(acc(pred) - CELL_CHANCE) / (ref_cell - CELL_CHANCE) if ref_cell > CELL_CHANCE else np.nan,
                 size_ret=(size_acc(pred) - SIZE_CHANCE) / (ref_size - SIZE_CHANCE) if ref_size > SIZE_CHANCE else np.nan,
                 rot_ret=(rot_acc(pred) - SIZE_CHANCE) / (ref_rot - SIZE_CHANCE) if ref_rot > SIZE_CHANCE else np.nan,
                 p_cell=float((null >= acc(pred)).mean()))
@@ -251,7 +295,7 @@ def analyze_tag(out, tag, n_perm=1000, seed=0):
         z = np.load(f)
         seed = int(re.search(r"_(\d+)\.npz", f.name).group(1))
         ref = Path(out, "data", f"{base_tag(tag)}_{seed}.npz")
-        cti = dict(acc_cell=np.nan, acc_ref=np.nan, cti=np.nan, size_ret=np.nan, rot_ret=np.nan, p_cell=np.nan)
+        cti = dict.fromkeys(("acc_cell", "acc_ref", "cti", "size_ret", "rot_ret", "p_cell", "mi_cell", "mi_ref", "mit", "mi_size", "mi_size_ref", "mit_size"), np.nan)
         if ref.exists():
             r = np.load(ref)
             cti = cell_transfer(r["d"], r["ctx"], r["rot0"], None if ref == f else z["d"], n_perm, rng)
@@ -276,7 +320,7 @@ def condition_summary(df):
                sig=int((df.p_size < .05).sum()), mono=int(df.monotone.sum()), pc1=df.pc1_share.mean() * 100, axis_cos=cos)
     if "cti" in df.columns and df.cti.notna().any():
         c = df.dropna(subset=["cti"])
-        out.update(cti=c.cti.mean(), cti_sem=sem(c.cti), acc_cell=c.acc_cell.mean(), acc_ref=c.acc_ref.mean(), size_ret=c.size_ret.mean(), rot_ret=c.rot_ret.mean(),
+        out.update(mit=c.mit.mean(), mit_size=c.mit_size.mean(), mi_cell=c.mi_cell.mean(), mi_ref=c.mi_ref.mean(), cti=c.cti.mean(), cti_sem=sem(c.cti), acc_cell=c.acc_cell.mean(), acc_ref=c.acc_ref.mean(), size_ret=c.size_ret.mean(), rot_ret=c.rot_ret.mean(),
                    cti_sig=int((c.p_cell < .05).sum()), cti_n=len(c), cti_p=stats.ttest_1samp(c.cti, 0).pvalue if len(c) > 1 else np.nan,
                    cti_w=stats.wilcoxon(c.acc_ref - c.acc_cell).pvalue if len(c) > 5 and (c.acc_ref != c.acc_cell).any() else np.nan)
     return out
@@ -327,11 +371,11 @@ def per_seed_lines(out, tag):
 
 def cti_lines(out, tags, focus=None):
     L = ["## Cell Transfer Index: size x rotation structure kept from the intact run", "",
-         "| condition | seeds | 9-cell accuracy (chance 0.11) | intact cross-validated accuracy | CTI (mean +- s.e.m.) | size kept | rotation kept | seeds above chance (p<.05) | CTI vs 0 t-test p | paired Wilcoxon p (intact vs condition) |", "|---|---|---|---|---|---|---|---|---|---|"]
+         "| condition | seeds | 9-cell accuracy (chance 0.11) | intact cross-validated accuracy | CTI (mean +- s.e.m.) | size kept | rotation kept | MI transfer | MI transfer, size only | seeds above chance (p<.05) | CTI vs 0 t-test p | paired Wilcoxon p (intact vs condition) |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for t in tags:
         s = condition_summary(tag_results(out, t))
         if "cti" in s:
-            L.append(f"| {t}{' (this)' if t == focus else ''} | {s['cti_n']} | {s['acc_cell']:.2f} | {s['acc_ref']:.2f} | {s['cti']:.2f} +- {s['cti_sem']:.2f} | {s['size_ret']:.2f} | {s['rot_ret']:.2f} | {s['cti_sig']}/{s['cti_n']} | {s['cti_p']:.3f} | {s['cti_w']:.3f} |")
+            L.append(f"| {t}{' (this)' if t == focus else ''} | {s['cti_n']} | {s['acc_cell']:.2f} | {s['acc_ref']:.2f} | {s['cti']:.2f} +- {s['cti_sem']:.2f} | {s['size_ret']:.2f} | {s['rot_ret']:.2f} | {s['mit']:.2f} | {s['mit_size']:.2f} | {s['cti_sig']}/{s['cti_n']} | {s['cti_p']:.3f} | {s['cti_w']:.3f} |")
     return L + ["", "CTI = (accuracy - 1/9) / (intact accuracy - 1/9): 1 = the structure of the intact run of the same seed, 0 = chance. The intact row is 1 by construction (cross-validated).", ""]
 
 
