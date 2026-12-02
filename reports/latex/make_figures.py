@@ -165,7 +165,7 @@ def band(ax, df, col, color, marker, label, ls="-"):
     ax.plot(m.index, m, color=color, lw=2, label=label, ls=ls, marker=marker, ms=3.5, markevery=3, mec="white", mew=0.5)
 
 
-def fig_timecourse(T):
+def fig_timecourse(T, name="f5_timecourse_cti", ref=None):
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.3), gridspec_kw=dict(width_ratios=[1.5, 1]))
     for k in ("shuf", "within", "swap", "const"):
         band(axes[0], T, f"cti_{KEY[k]}", SER[k], MARK[k], NAME[k])
@@ -175,17 +175,21 @@ def fig_timecourse(T):
     axes[0].set_ylim(-0.3, 1.1)
     axes[0].legend(fontsize=8, loc="upper right")
     axes[0].set_title("Manipulated policies", loc="left", fontsize=10)
-    band(axes[1], T, "cti_acc_ref", INTACT, "o", "Intact")
+    if ref is not None:
+        band(axes[1], ref, "cti_acc_ref", UNTRAINED, None, "Intact, normal eye", ls="--")
+    band(axes[1], T, "cti_acc_ref", INTACT, "o", "Intact" if ref is None else "Intact, eye frozen")
+    if ref is not None:
+        axes[1].legend(fontsize=7.5, loc="upper right")
     axes[1].axhline(1 / 9, color=INK2, lw=1, ls="--")
     axes[1].text(1480, 1 / 9 + 0.015, "chance", ha="right", fontsize=8, color=INK2)
     axes[1].set_xlabel("Epoch")
     axes[1].set_ylabel("Decoding accuracy, 9 cells")
     axes[1].set_ylim(0, 1)
     axes[1].set_title("Intact run (cross-validated)", loc="left", fontsize=10)
-    save(fig, "f5_timecourse_cti")
+    save(fig, name)
 
 
-def fig_timecourse_mit(T):
+def fig_timecourse_mit(T, name="f6_timecourse_mit"):
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.3), sharey=True)
     for ax, pre, title in ((axes[0], "cti_mit_", "9 cells"), (axes[1], "cti_mit_size_", "Size only")):
         for k in ("shuf", "within", "swap", "const"):
@@ -196,7 +200,7 @@ def fig_timecourse_mit(T):
     axes[0].set_ylabel("MI transfer")
     axes[0].set_ylim(-0.4, 1.2)
     axes[1].legend(fontsize=8, loc="upper right")
-    save(fig, "f6_timecourse_mit")
+    save(fig, name)
 
 
 def fig_epoch0():
@@ -422,7 +426,7 @@ def f2(x):
     return "--" if pd.isna(x) else f"{x:.2f}"
 
 
-def tables_and_numbers(R, T, P, seed_df, rob, cf_path, E):
+def tables_and_numbers(R, T, P, seed_df, rob, cf_path, E, TF, conf):
     tabs = HERE / "tables"
     num = {}
     tags = [t for t in RUNS if t in R]
@@ -473,12 +477,32 @@ def tables_and_numbers(R, T, P, seed_df, rob, cf_path, E):
     num["PerClassMean"], num["PerClassMin"], num["PerClassAbove"] = f"{P.mean_recall.mean():.2f}", f"{P.min_recall.mean():.2f}", f"{P.cells_above.mean():.1f}"
     num["AriNine"], num["AriSize"], num["AriRot"] = f"{P.ari9.mean():.2f}", f"{P.ari3s.mean():.2f}", f"{P.ari3r.mean():.2f}"
     num["PNine"], num["PSize"], num["PRot"] = (f"{(P[c] < .05).mean() * 100:.0f}" for c in ("p9", "p3s", "p3r"))
+    num["PerClassMinLow"], num["PerClassMinHigh"] = f"{P.min_recall.min():.2f}", f"{P.min_recall.max():.2f}"
+    for n, key in ((9, "Nine"), (8, "Eight"), (7, "Seven")):
+        num[f"RunsCellsAbove{key}"] = str(int((P.cells_above == n).sum()))
+    rec = np.diag(conf).reshape(3, 3)
+    num["RecSmall"], num["RecMedium"], num["RecLarge"] = (f"{v:.2f}" for v in rec.mean(1))
+    num["RecRotA"], num["RecRotB"], num["RecRotC"] = (f"{v:.2f}" for v in rec.mean(0))
+    i = np.arange(9)
+    same_size, same_rot, off = i[:, None] // 3 == i // 3, i[:, None] % 3 == i % 3, ~np.eye(9, dtype=bool)
+    num["ErrSameSize"], num["ErrSameRot"], num["ErrBoth"] = (f"{conf[m & off].sum() / conf[off].sum() * 100:.0f}" for m in (same_size, same_rot, ~same_size & ~same_rot))
+    for c, key in (("ari9", "Nine"), ("ari3s", "Size"), ("ari3r", "Rot")):
+        num[f"Ari{key}Low"], num[f"Ari{key}High"] = f"{round(P[c].min(), 2) + 0:.2f}", f"{P[c].max():.2f}"
+    num["AmiNine"], num["AmiSize"], num["AmiRot"] = (f"{P[c].mean():.2f}" for c in ("ami9", "ami3s", "ami3r"))
+    num["RunsRotNs"] = str(int((P.p3r >= .05).sum()))
     late = T[T.epoch >= 50]
     for k in ("shuffle", "within", "swap", "constant"):
         num[f"TcCti{k.capitalize()}"] = f"{late[f'cti_{k}'].mean():.2f}"
         num[f"TcMit{k.capitalize()}"] = f"{late[f'cti_mit_{k}'].mean():.2f}"
         num[f"TcCtiZero{k.capitalize()}"] = f"{T[T.epoch == 0][f'cti_{k}'].mean():.2f}"
     num["TcAccZero"], num["TcAccLate"] = f"{T[T.epoch == 0].cti_acc_ref.mean():.2f}", f"{late.cti_acc_ref.mean():.2f}"
+    lf = TF[TF.epoch >= 50]
+    for k in ("shuffle", "within", "swap", "constant"):
+        num[f"FzCti{k.capitalize()}"] = f"{lf[f'cti_{k}'].mean():.2f}"
+        num[f"FzMit{k.capitalize()}"] = f"{lf[f'cti_mit_{k}'].mean():.2f}"
+        num[f"FzCtiZero{k.capitalize()}"] = f"{TF[TF.epoch == 0][f'cti_{k}'].mean():.2f}"
+    num["FzAccZero"], num["FzAccLate"] = f"{TF[TF.epoch == 0].cti_acc_ref.mean():.2f}", f"{lf.cti_acc_ref.mean():.2f}"
+    num["FzEpochs"] = str(TF.epoch.nunique())
     num["TcAccMin"], num["TcAccMax"] = f"{T.groupby('epoch').cti_acc_ref.mean().min():.2f}", f"{T.groupby('epoch').cti_acc_ref.mean().max():.2f}"
     num["TcEpochs"], num["TcSeeds"] = str(T.epoch.nunique()), str(T.seed.nunique())
     num["Rho107"] = f"{stats.spearmanr(seed_df.acc_ref, seed_df.touch)[0]:.2f}"
@@ -505,6 +529,7 @@ def main():
     ap.add_argument("--results", default=str(Path.home() / "tmp/kss/ln/size_effect"))
     ap.add_argument("--counterfactual", required=True)
     ap.add_argument("--eyefreeze", default=str(Path.home() / "tmp/kss/ln/eye_freeze"))
+    ap.add_argument("--backfill-eyefz", default=str(Path.home() / "tmp/kss/ln/cti_backfill_eyefz"))
     a = ap.parse_args()
     (HERE / "figures").mkdir(exist_ok=True)
     (HERE / "tables").mkdir(exist_ok=True)
@@ -516,6 +541,9 @@ def main():
     fig_rejected(R)
     fig_timecourse(T)
     fig_timecourse_mit(T)
+    TF = load_timecourse(a.backfill_eyefz)
+    fig_timecourse(TF, "f12_timecourse_cti_eyefz", ref=T)
+    fig_timecourse_mit(TF, "f13_timecourse_mit_eyefz")
     fig_epoch0()
     seed_df = fig_seed107(a.results, R)
     P, conf = per_class(a.results, [t for t in RUNS if t in R])
@@ -526,7 +554,7 @@ def main():
     E = eye_freeze(a.eyefreeze)
     fig_eye_freeze(E, a.eyefreeze)
     E.to_csv(HERE / "tables" / "eye_freeze_per_seed.csv", index=False)
-    tables_and_numbers(R, T, P, seed_df, rob, a.counterfactual, E)
+    tables_and_numbers(R, T, P, seed_df, rob, a.counterfactual, E, TF, conf)
     print("done")
 
 
