@@ -217,7 +217,7 @@ def cell_transfer(d_ref, ctx, rot0, d_cond=None, n_perm=1000, rng=None, folds=5)
     size_acc = lambda p: float((p // 3 == lab // 3).mean())
     rot_acc = lambda p: float((p % 3 == lab % 3).mean())
     pred = ref_pred if d_cond is None else decoder().fit(x_ref, lab).predict(d_cond.reshape(len(d_cond), -1))
-    null = np.array([(pred == rng.permutation(lab)).mean() for _ in range(n_perm)])
+    null = np.array([(pred == rng.permutation(lab)).mean() for _ in range(n_perm)]) if n_perm else np.array([np.nan])
     ref_cell, ref_size, ref_rot = acc(ref_pred), size_acc(ref_pred), rot_acc(ref_pred)
     return dict(acc_cell=acc(pred), acc_ref=ref_cell, cti=(acc(pred) - CELL_CHANCE) / (ref_cell - CELL_CHANCE) if ref_cell > CELL_CHANCE else np.nan,
                 size_ret=(size_acc(pred) - SIZE_CHANCE) / (ref_size - SIZE_CHANCE) if ref_size > SIZE_CHANCE else np.nan,

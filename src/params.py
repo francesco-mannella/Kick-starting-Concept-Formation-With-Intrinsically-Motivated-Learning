@@ -93,6 +93,7 @@ class Parameters(ParameterManager):
         policy_primitives_sigma=0.3,
         policy_primitives_frac=0.5,
         early_measures=False,
+        cti_measures=False,
         early_steps=(10, 20),
         touch_incr_th=0.0,
         policy_update_min_match=0.0,
@@ -223,6 +224,7 @@ class Parameters(ParameterManager):
         self.policy_primitives_sigma = policy_primitives_sigma
         self.policy_primitives_frac = policy_primitives_frac
         self.early_measures = early_measures
+        self.cti_measures = cti_measures
         self.early_steps = list(early_steps)
         self.touch_incr_th = touch_incr_th
         self.policy_update_min_match = policy_update_min_match

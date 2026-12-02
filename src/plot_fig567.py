@@ -26,6 +26,13 @@ PANELS8 = [
     ("Swap cost (within minus swap)", "eval_early_swap_cost_s{step}", (-0.5, 1)),
 ]
 
+PANELS9 = [
+    ("Cell Transfer Index, shuffle all", "eval_cti_shuffle", (-0.2, 1)),
+    ("Cell Transfer Index, shuffle within context", "eval_cti_within", (-0.2, 1)),
+    ("Cell Transfer Index, swap", "eval_cti_swap", (-0.2, 1)),
+    ("Cell Transfer Index, constant mean", "eval_cti_constant", (-0.2, 1)),
+]
+
 EARLY_STEPS = (10, 20)
 
 FIGURES = {
@@ -33,6 +40,7 @@ FIGURES = {
     6: [("agent", "parasite", ""), ("parasite", "parasite", "_par")],
     7: [("agent", "parasite", ""), ("former parasite", "former", "")],
     8: [("agent", "parasite", ""), ("parasite", "parasite", "_par"), ("former parasite", "former", "")],
+    9: [("agent", "parasite", ""), ("parasite", "parasite", "_par"), ("former parasite", "former", "")],
     "6_noagent": [("parasite", "parasite", "_par")],
     "7_all": [("agent", "parasite", ""), ("parasite", "parasite", "_par"),
               ("former parasite", "former", "")],
@@ -68,6 +76,8 @@ def style(ax):
 def panel_rows(number):
     if number == 8:
         return [[(f"{title}, step {k}", key.format(step=k), ylim) for title, key, ylim in PANELS8] for k in EARLY_STEPS]
+    if number == 9:
+        return [PANELS9]
     return [PANELS]
 
 
@@ -81,7 +91,7 @@ def panel_tops(con):
     tops = {}
     for _, key, _ in PANELS:
         for number, series_list in FIGURES.items():
-            if number == 8:
+            if number in (8, 9):
                 continue
             for _, group, suffix in series_list:
                 mean, sd, _ = series(con, group, key + suffix)
@@ -112,7 +122,7 @@ def make_figure(con, number, out_dir, table, tops):
             handles[name] = line
             for step, m, s in zip(mean.index, mean, sd):
                 table.append((number, title, name, step, m, s, n))
-        ax.set_xlim(0, xmax[0] if number == 8 else 1500)
+        ax.set_xlim(0, xmax[0] if number in (8, 9) else 1500)
         if ylim:
             ax.set_ylim(*ylim)
         else:
@@ -147,12 +157,12 @@ if __name__ == "__main__":
     tops = panel_tops(con)
     groups = {g for (g,) in con.execute("SELECT DISTINCT grp FROM runs")}
     if "agent" in groups and not groups & {"parasite", "former"}:
-        FIGURES[8] = [("agent", "agent", "")]
+        FIGURES[8] = FIGURES[9] = [("agent", "agent", "")]
     for number in FIGURES:
         if args.only and str(number) not in args.only:
             continue
-        if number == 8 and not has_data(con, number):
-            print("fig8 skipped: no eval_early_* metrics in the database")
+        if number in (8, 9) and not has_data(con, number):
+            print(f"fig{number} skipped: no {'eval_early_*' if number == 8 else 'eval_cti_*'} metrics in the database")
             continue
         print(make_figure(con, number, out_dir, table, tops))
     columns = ["figure", "panel", "series", "epoch", "mean", "sd", "replications"]
