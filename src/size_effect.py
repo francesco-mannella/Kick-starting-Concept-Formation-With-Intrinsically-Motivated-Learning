@@ -101,6 +101,20 @@ def perturbed_cti(main, controller, epoch, kinds, draws, rng, n_perm=200):
     return pd.DataFrame(rows)
 
 
+CTI_KINDS = {"shuffle_all_used": "shuffle", "shuffle_within_context": "within", "swap": "swap", "constant_mean": "constant"}
+
+
+def cti_metrics(cti):
+    out = {}
+    for _, r in cti.iterrows():
+        if r.cond == "intact":
+            out["cti_acc_ref"] = r.acc_ref
+        else:
+            name = CTI_KINDS[r.cond]
+            out.update({f"cti_{name}": r.cti, f"cti_size_{name}": r.size_ret, f"cti_rot_{name}": r.rot_ret})
+    return out
+
+
 def export_run(root, run, seed, epoch, out, tag, policy="intact", overrides=None):
     import __main__
 

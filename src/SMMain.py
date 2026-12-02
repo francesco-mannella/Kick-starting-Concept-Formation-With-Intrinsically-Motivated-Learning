@@ -22,9 +22,7 @@ from SMAgent import SMAgent
 from SMController import SMController
 from SMEnv import SMEnv, SMEnvParasite
 from early_measures import early_measures
-from size_effect import perturbed_cti
-
-CTI_KINDS = {"shuffle_all_used": "shuffle", "shuffle_within_context": "within", "swap": "swap", "constant_mean": "constant"}
+from size_effect import CTI_KINDS, cti_metrics, perturbed_cti
 from SMGraphs import GraphManager
 from storage import StorageManager
 from touch_layout import inner_slices
@@ -2447,13 +2445,7 @@ class Main:
             try:
                 self.params.motor_noise = 0.0
                 cti = perturbed_cti(self, controller, epoch, CTI_KINDS, 1, np.random.default_rng(0), n_perm=0)
-                metrics = {}
-                for _, r in cti.iterrows():
-                    name = CTI_KINDS[r.cond] if r.cond in CTI_KINDS else r.cond
-                    if r.cond == "intact":
-                        metrics["cti_acc_ref"] = r.acc_ref
-                    else:
-                        metrics.update({f"cti_{name}": r.cti, f"cti_size_{name}": r.size_ret, f"cti_rot_{name}": r.rot_ret})
+                metrics = cti_metrics(cti)
                 if self.params.use_wandb:
                     wandb.log({f"eval_{k}{suffix}": float(v) for k, v in metrics.items()}, step=epoch)
             except Exception:
