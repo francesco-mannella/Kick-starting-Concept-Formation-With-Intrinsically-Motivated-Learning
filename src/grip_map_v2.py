@@ -75,10 +75,13 @@ def block_stats(data):
     return mean, scale
 
 
-def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=50000, split_posture=False):
+def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=50000, split_posture=False, sides=None):
     """Trains normalised block maps; returns the 47 x (n_blocks * side^2) map and stats."""
-    units = side * side
     blocks = SPLIT_BLOCKS if split_posture else BLOCKS
+    sides = sides or [side] * len(blocks)
+    assert len(sides) == len(blocks)
+    sizes = [s * s for s in sides]
+    offsets = np.concatenate([[0], np.cumsum(sizes)])
     mean, scale = block_stats(data)
     frames = data["touch"][data["touch"].sum(1) > 0]
     if balance:
@@ -92,24 +95,26 @@ def build_maps(data, side, rng, balance=True, synthetic_frac=0.0, max_frames=500
         posture = np.vstack([subset(near)[: max_frames // 2], posture[: max_frames // 2]])
     eye = subset(data["eye"])
     sources = [frames, posture[:, :3], posture[:, 3:], eye] if split_posture else [frames, posture, eye]
-    weights = np.zeros((47, len(blocks) * units))
+    weights = np.zeros((47, offsets[-1]))
     for b, ((lo, hi), x) in enumerate(zip(blocks, sources)):
         z = ((x - mean[lo:hi]) / scale[lo:hi]).astype(np.float32)
-        weights[lo:hi, b * units : (b + 1) * units] = PrototypeGenerator(hi - lo, units, z)()
+        weights[lo:hi, offsets[b] : offsets[b + 1]] = PrototypeGenerator(hi - lo, sizes[b], z)()
 
     everything = np.hstack([data["touch"], data["posture"], data["eye"]])
     z_all = ((everything - mean) / scale)[rng.choice(len(everything), min(len(everything), 20000), replace=False)]
-    coords = np.stack(np.meshgrid(np.arange(side), np.arange(side))).reshape(2, -1).T
-    bumps = np.exp(-0.5 * ((coords[:, None] - coords[None]) ** 2).sum(-1) / (side / 5) ** 2)
+    bumps = []
+    for s in sides:
+        coords = np.stack(np.meshgrid(np.arange(s), np.arange(s))).reshape(2, -1).T
+        bumps.append(np.exp(-0.5 * ((coords[:, None] - coords[None]) ** 2).sum(-1) / (s / 5) ** 2))
     n = len(blocks)
     stats = {"mean": mean, "scale": scale, "gain_linear": np.ones(n), "gain_wta_block": np.ones(n),
              "gain_rbf_block": np.ones(n), "rbf_sigma": np.ones(n)}
     for b, (lo, hi) in enumerate(blocks):
-        proto = weights[lo:hi, b * units : (b + 1) * units]
+        proto = weights[lo:hi, offsets[b] : offsets[b + 1]]
         z = z_all[:, lo:hi]
         stats["gain_linear"][b] = 1 / np.sqrt(((z @ proto) ** 2).mean())
         dist = ((z[:, :, None] - proto[None]) ** 2).sum(1)
-        stats["gain_wta_block"][b] = 1 / np.sqrt((bumps[dist.argmin(1)] ** 2).mean())
+        stats["gain_wta_block"][b] = 1 / np.sqrt((bumps[b][dist.argmin(1)] ** 2).mean())
         spacing = ((proto[:, :, None] - proto[:, None]) ** 2).sum(0)
         np.fill_diagonal(spacing, np.inf)
         stats["rbf_sigma"][b] = np.sqrt(np.median(spacing.min(1)))
@@ -144,6 +149,7 @@ def parse_arguments():
     b.add_argument("--side", type=int, default=5)
     b.add_argument("--seed", type=int, default=0)
     b.add_argument("--no-balance", action="store_true")
+    b.add_argument("--sides", type=int, nargs="+", help="grid side per block (needs --split-posture for 4 blocks)")
     b.add_argument("--split-posture", action="store_true", help="separate arm (3) and gripper (2) posture blocks")
     b.add_argument("--synthetic-frac", type=float, default=0.0)
     b.add_argument("--out-map", required=True)
@@ -161,6 +167,6 @@ if __name__ == "__main__":
     else:
         weights, stats = build_maps(load_data(args.data), args.side, rng,
                                     balance=not args.no_balance, synthetic_frac=args.synthetic_frac,
-                                    split_posture=args.split_posture)
+                                    split_posture=args.split_posture, sides=args.sides)
         np.save(args.out_map, weights)
         np.savez(args.out_norm, **stats)

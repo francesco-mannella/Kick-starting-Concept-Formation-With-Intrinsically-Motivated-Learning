@@ -24,6 +24,7 @@ class SMAgent:
             norm_name=self.params.grip_norm_name,
             touch_gain=self.params.grip_touch_gain,
             basis_name=self.params.grip_basis_name,
+            block_sides=self.params.grip_block_sides,
             input_blocks=(self.params.somatosensory_size, 3, 2, 2)
             if self.params.grip_posture_split
             else (self.params.somatosensory_size, self.params.proprioception_size, 2),

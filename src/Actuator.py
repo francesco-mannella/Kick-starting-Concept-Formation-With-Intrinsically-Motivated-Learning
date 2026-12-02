@@ -33,7 +33,14 @@ class Actuator:
         self.input_norm = kargs.get("input_norm", "none")
         self.output = kargs.get("output", "clip")
         self.input_blocks = kargs.get("input_blocks", (40, 5, 2))
-        self.block_units = self.num_hidden // len(self.input_blocks)
+        sides = kargs.get("block_sides")
+        if sides:
+            self.block_sizes = [s * s for s in sides]
+            assert len(sides) == len(self.input_blocks) and sum(self.block_sizes) == self.num_hidden
+        else:
+            self.block_sizes = [self.num_hidden // len(self.input_blocks)] * len(self.input_blocks)
+        self.block_offsets = np.concatenate([[0], np.cumsum(self.block_sizes)])
+        self.block_units = self.block_sizes[0]
         self.gain = None
         self.last_activity = None
         if self.input_norm == "block_rms":
@@ -42,7 +49,7 @@ class Actuator:
             )
             self.input_mean = stats["mean"]
             self.input_scale = stats["scale"]
-            self.gain = np.repeat(stats[f"gain_{self.encoding}"], self.block_units)
+            self.gain = np.repeat(stats[f"gain_{self.encoding}"], self.block_sizes)
             self.rbf_sigma = stats["rbf_sigma"]
             self.gain[: self.block_units] *= kargs.get("touch_gain", 1.0)
         self.basis = None
@@ -53,15 +60,17 @@ class Actuator:
             self.num_policy = self.basis.shape[1]
             self.params = np.zeros((self.num_policy, self.num_outputs))
         if self.encoding in ("wta_block", "rbf_block"):
-            side = int(round(np.sqrt(self.block_units)))
-            coords = grid(side)
-            sq = ((coords[:, None, :] - coords[None, :, :]) ** 2).sum(-1)
-            self.bumps = np.exp(-0.5 * sq / (side / 5) ** 2)
+            self.bumps = []
+            for units in self.block_sizes:
+                side = int(round(np.sqrt(units)))
+                coords = grid(side)
+                sq = ((coords[:, None, :] - coords[None, :, :]) ** 2).sum(-1)
+                self.bumps.append(np.exp(-0.5 * sq / (side / 5) ** 2))
 
     def block_distances(self, state):
         start = 0
         for b, size in enumerate(self.input_blocks):
-            units = slice(b * self.block_units, (b + 1) * self.block_units)
+            units = slice(self.block_offsets[b], self.block_offsets[b + 1])
             prototypes = self.map[start : start + size, units]
             yield b, units, ((prototypes - state[start : start + size, None]) ** 2).sum(0)
             start += size
@@ -69,7 +78,7 @@ class Actuator:
     def wta_hidden(self, state):
         hidden = np.zeros(self.num_hidden)
         for b, units, dist in self.block_distances(state):
-            hidden[units] = self.bumps[np.argmin(dist)]
+            hidden[units] = self.bumps[b][np.argmin(dist)]
         return hidden
 
     def rbf_hidden(self, state):
