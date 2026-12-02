@@ -67,3 +67,9 @@ for name, d in tables.items():
 print("per-seed values (seeds 300-304)")
 for key, tab in (("succ", "training"), ("touch", "training"), ("eta2_ctx_all_excess", "static"), ("mi_ctx_policy_excess", "static"), ("cost_constant_mean_ctxall", "counterfactual"), ("cost_swap_ctxall", "counterfactual")):
     print(f"{key:28s} " + " | ".join(f"{a} " + " ".join(f"{v:+.2f}" for v in tables[tab][a][key].sort_index()) for a in ARMS))
+
+print("\nCell Transfer Index (size x rotation structure kept from the intact run; headline measure, replaces the success cost above)\n")
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from size_effect import cti_headline
+cti_headline(os.path.expanduser("~/tmp/kss/ln/size_effect"), ["pilot2", "pilot2_shuf", "pilot2_const"])

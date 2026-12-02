@@ -72,6 +72,35 @@ def first_touch(tr, ds, obj_set):
     return out
 
 
+def window_d(tr):
+    ids = sorted(tr.episode_id.unique())
+    return np.stack([tr[tr.episode_id == e][["d1", "d2", "d3", "d4", "d5"]].values[:WINDOW] for e in ids])
+
+
+def perturbed_cti(main, controller, epoch, kinds, draws, rng, n_perm=200):
+    """CTI of each counterfactual policy kind against the intact policy on the 180 perturbed episodes; evaluation only, main is restored."""
+    from early_measures import build_weights, evaluate_matched, node_groups
+
+    saved = main.episode_dataset, main.obj_params_space, getattr(main, "epoch", 0)
+    main.episode_dataset, main.obj_params_space = perturbed_dataset(main)
+    main.epoch = epoch
+    w, state, n, ds = controller.stm_a.get_weights().copy(), controller.rng.get_state(), len(main.episode_dataset), main.episode_dataset
+    rows = []
+    try:
+        tr = evaluate_matched(main, controller, w, n, state)
+        d_ref, group = window_d(tr), node_groups(tr, ds, w.shape[1], 2)[0]
+        ctx, rot0 = ds.context.values, ds.rot0.values
+        rows.append(dict(cond="intact", draw=0, **cell_transfer(d_ref, ctx, rot0, None, n_perm, rng)))
+        for kind in kinds:
+            for draw in range(1 if kind == "constant_mean" else draws):
+                d = window_d(evaluate_matched(main, controller, build_weights(kind, w.T, group, rng), n, state))
+                rows.append(dict(cond=kind, draw=draw, **cell_transfer(d_ref, ctx, rot0, d, n_perm, rng)))
+    finally:
+        controller.rng.set_state(state)
+        main.episode_dataset, main.obj_params_space, main.epoch = saved
+    return pd.DataFrame(rows)
+
+
 def export_run(root, run, seed, epoch, out, tag, policy="intact", overrides=None):
     import __main__
 
@@ -92,8 +121,8 @@ def export_run(root, run, seed, epoch, out, tag, policy="intact", overrides=None
     if policy != "intact":
         group, _ = node_groups(tr, main.episode_dataset, w.shape[1], 2)
         tr = evaluate_matched(main, c, build_weights(policy, w.T, group, np.random.default_rng(0)), n, state)
-    ds, ids = main.episode_dataset, sorted(tr.episode_id.unique())
-    d = np.stack([tr[tr.episode_id == e][["d1", "d2", "d3", "d4", "d5"]].values[:WINDOW] for e in ids])
+    ds = main.episode_dataset
+    d = window_d(tr)
     ft = first_touch(tr, ds, main.params.obj_set)
     Path(out, "data").mkdir(parents=True, exist_ok=True)
     np.savez(Path(out, "data", f"{tag}_{seed}.npz"), d=d, ctx=ds.context.values, rot0=ds.rot0.values, rot=ds.rotation.values, stretch=ds.stretch.values,
@@ -154,6 +183,48 @@ def analyze_seed(d, ctx, rot0, n_perm, rng):
                 monotone=int(means[0] < means[1] < means[2] or means[0] > means[1] > means[2]), **{f"mean_{s}": m for s, m in zip(SIZES, means)}, loading=v.tolist())
 
 
+CONTROL_SUFFIX = r"_(const|shuf|ep0|swap|within|shufall)$"
+CELL_CHANCE, SIZE_CHANCE = 1 / 9, 1 / 3
+
+
+def base_tag(tag):
+    return re.sub(CONTROL_SUFFIX, "", tag)
+
+
+def cell_labels(ctx, rot0):
+    return (np.asarray(ctx) - 1) * 3 + np.searchsorted(np.unique(np.round(rot0, 2)), np.round(rot0, 2))
+
+
+def decoder():
+    from sklearn.decomposition import PCA
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    from sklearn.pipeline import make_pipeline
+
+    return make_pipeline(PCA(10), LinearDiscriminantAnalysis())
+
+
+def cell_transfer(d_ref, ctx, rot0, d_cond=None, n_perm=1000, rng=None, folds=5):
+    """Cell Transfer Index: how much of the size x rotation structure of the intact run (d_ref) a condition run (d_cond) keeps.
+    A decoder of the 9 size x rotation cells is fitted on the intact run (steps 51-70, d1-d5); intact accuracy is cross-validated,
+    the condition is scored with the decoder fitted on all intact episodes. CTI = (acc_cond - 1/9) / (acc_intact - 1/9)."""
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+
+    rng = rng or np.random.default_rng(0)
+    lab = cell_labels(ctx, rot0)
+    x_ref = d_ref.reshape(len(d_ref), -1)
+    ref_pred = cross_val_predict(decoder(), x_ref, lab, cv=StratifiedKFold(folds, shuffle=True, random_state=0))
+    acc = lambda p: float((p == lab).mean())
+    size_acc = lambda p: float((p // 3 == lab // 3).mean())
+    rot_acc = lambda p: float((p % 3 == lab % 3).mean())
+    pred = ref_pred if d_cond is None else decoder().fit(x_ref, lab).predict(d_cond.reshape(len(d_cond), -1))
+    null = np.array([(pred == rng.permutation(lab)).mean() for _ in range(n_perm)])
+    ref_cell, ref_size, ref_rot = acc(ref_pred), size_acc(ref_pred), rot_acc(ref_pred)
+    return dict(acc_cell=acc(pred), acc_ref=ref_cell, cti=(acc(pred) - CELL_CHANCE) / (ref_cell - CELL_CHANCE) if ref_cell > CELL_CHANCE else np.nan,
+                size_ret=(size_acc(pred) - SIZE_CHANCE) / (ref_size - SIZE_CHANCE) if ref_size > SIZE_CHANCE else np.nan,
+                rot_ret=(rot_acc(pred) - SIZE_CHANCE) / (ref_rot - SIZE_CHANCE) if ref_rot > SIZE_CHANCE else np.nan,
+                p_cell=float((null >= acc(pred)).mean()))
+
+
 def tag_files(out, tag):
     files = [f for f in Path(out, "data").glob("*.npz") if re.fullmatch(rf"{re.escape(tag)}_\d+\.npz", f.name)]
     return sorted(files, key=lambda f: int(re.search(r"_(\d+)\.npz", f.name).group(1)))
@@ -164,7 +235,13 @@ def analyze_tag(out, tag, n_perm=1000, seed=0):
     rows = []
     for f in tag_files(out, tag):
         z = np.load(f)
-        rows.append(dict(seed=int(re.search(r"_(\d+)\.npz", f.name).group(1)), **analyze_seed(z["d"], z["ctx"], z["rot0"], n_perm, rng)))
+        seed = int(re.search(r"_(\d+)\.npz", f.name).group(1))
+        ref = Path(out, "data", f"{base_tag(tag)}_{seed}.npz")
+        cti = dict(acc_cell=np.nan, acc_ref=np.nan, cti=np.nan, size_ret=np.nan, rot_ret=np.nan, p_cell=np.nan)
+        if ref.exists():
+            r = np.load(ref)
+            cti = cell_transfer(r["d"], r["ctx"], r["rot0"], None if ref == f else z["d"], n_perm, rng)
+        rows.append(dict(seed=seed, **analyze_seed(z["d"], z["ctx"], z["rot0"], n_perm, rng), **cti))
     df = pd.DataFrame(rows)
     Path(out, "results").mkdir(parents=True, exist_ok=True)
     df.to_csv(Path(out, "results", f"{tag}_per_seed.csv"), index=False)
@@ -181,8 +258,14 @@ def condition_summary(df):
     loads = [np.array(json.loads(s) if isinstance(s, str) else s) for s in df.loading]
     cos = np.mean([abs(float(loads[i] @ loads[j])) for i in range(n) for j in range(i + 1, n)]) if n > 1 else np.nan
     sem = lambda x: x.std(ddof=1) / np.sqrt(n) if n > 1 else np.nan
-    return dict(seeds=n, size_mean=df.size_total.mean() * 100, size_sem=sem(df.size_total) * 100, excess_mean=df.excess.mean() * 100, excess_p=t,
-                sig=int((df.p_size < .05).sum()), mono=int(df.monotone.sum()), pc1=df.pc1_share.mean() * 100, axis_cos=cos)
+    out = dict(seeds=n, size_mean=df.size_total.mean() * 100, size_sem=sem(df.size_total) * 100, excess_mean=df.excess.mean() * 100, excess_p=t,
+               sig=int((df.p_size < .05).sum()), mono=int(df.monotone.sum()), pc1=df.pc1_share.mean() * 100, axis_cos=cos)
+    if "cti" in df.columns and df.cti.notna().any():
+        c = df.dropna(subset=["cti"])
+        out.update(cti=c.cti.mean(), cti_sem=sem(c.cti), acc_cell=c.acc_cell.mean(), acc_ref=c.acc_ref.mean(), size_ret=c.size_ret.mean(), rot_ret=c.rot_ret.mean(),
+                   cti_sig=int((c.p_cell < .05).sum()), cti_n=len(c), cti_p=stats.ttest_1samp(c.cti, 0).pvalue if len(c) > 1 else np.nan,
+                   cti_w=stats.wilcoxon(c.acc_ref - c.acc_cell).pvalue if len(c) > 5 and (c.acc_ref != c.acc_cell).any() else np.nan)
+    return out
 
 
 def first_touch_table(out, tag):
@@ -213,19 +296,40 @@ def protocol_lines():
             f"The five joint DoF (d1-d5) are taken for steps {ROW0}-{ROW0 + WINDOW - 1}. For each seed a PCA over the five DoF (raw covariance, all episodes and steps) gives PC1 (sign: largest loading positive), one {WINDOW}-step series per episode. "
             "The variance of PC1 is decomposed in a balanced EPISODE(SIZE x ROT) x TS design into size, rotation, size x rotation, episode within cell, time and their interactions with time. "
             "Size effect = size + size x time share. Permutation test: size labels shuffled among episodes of the same rotation; excess = observed share minus the mean null share; across seeds a one-sample t-test of the excess against 0. "
-            "Monotone: the mean PC1 of S, M, L is ordered S<M<L or S>M>L.", ""]
+            "Monotone: the mean PC1 of S, M, L is ordered S<M<L or S>M>L. "
+            "Cell Transfer Index (CTI): a decoder (PCA 10 + linear discriminant) of the 9 size x rotation cells is fitted on the d1-d5 trajectories of the intact run of the same seed; intact accuracy is 5-fold cross-validated, a control run (constant-mean, shuffled, untrained) is scored with the decoder fitted on all intact episodes; "
+            "CTI = (accuracy - 1/9) / (intact accuracy - 1/9). Size and rotation kept use the size and rotation parts of the same predictions (chance 1/3). "
+            "The size share of PC1 variance does not separate shuffled from intact policies (shuffling keeps node selection by size), CTI does.", ""]
 
 
 def per_seed_lines(out, tag):
     res = tag_results(out, tag)
-    L = [f"## Per-seed results for {tag}", "", "| seed | PC1 share | size share | excess | p | monotone | mean PC1 S / M / L | time | rot | episode within cell |", "|---|---|---|---|---|---|---|---|---|---|"]
+    L = [f"## Per-seed results for {tag}", "", "| seed | CTI | 9-cell accuracy | PC1 share | size share | excess | p | monotone | mean PC1 S / M / L | time | rot | episode within cell |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for _, r in res.iterrows():
-        L.append(f"| {int(r.seed)} | {r.pc1_share:.2f} | {r.size_total:.1%} | {r.excess:+.1%} | {r.p_size:.3f} | {'yes' if r.monotone else 'no'} | {r.mean_S:+.2f} / {r.mean_M:+.2f} / {r.mean_L:+.2f} | {r['time']:.1%} | {r['rot']:.1%} | {r['episode(size x rot)']:.1%} |")
+        cti = f"{r.cti:.2f} | {r.acc_cell:.2f}" if "cti" in r and not np.isnan(r.cti) else "n/a | n/a"
+        L.append(f"| {int(r.seed)} | {cti} | {r.pc1_share:.2f} | {r.size_total:.1%} | {r.excess:+.1%} | {r.p_size:.3f} | {'yes' if r.monotone else 'no'} | {r.mean_S:+.2f} / {r.mean_M:+.2f} / {r.mean_L:+.2f} | {r['time']:.1%} | {r['rot']:.1%} | {r['episode(size x rot)']:.1%} |")
     return L + [""]
 
 
+def cti_lines(out, tags, focus=None):
+    L = ["## Cell Transfer Index: size x rotation structure kept from the intact run", "",
+         "| condition | seeds | 9-cell accuracy (chance 0.11) | intact cross-validated accuracy | CTI (mean +- s.e.m.) | size kept | rotation kept | seeds above chance (p<.05) | CTI vs 0 t-test p | paired Wilcoxon p (intact vs condition) |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for t in tags:
+        s = condition_summary(tag_results(out, t))
+        if "cti" in s:
+            L.append(f"| {t}{' (this)' if t == focus else ''} | {s['cti_n']} | {s['acc_cell']:.2f} | {s['acc_ref']:.2f} | {s['cti']:.2f} +- {s['cti_sem']:.2f} | {s['size_ret']:.2f} | {s['rot_ret']:.2f} | {s['cti_sig']}/{s['cti_n']} | {s['cti_p']:.3f} | {s['cti_w']:.3f} |")
+    return L + ["", "CTI = (accuracy - 1/9) / (intact accuracy - 1/9): 1 = the structure of the intact run of the same seed, 0 = chance. The intact row is 1 by construction (cross-validated).", ""]
+
+
+def cti_headline(out, tags):
+    for t in tags:
+        f = Path(out, "results", f"{t}_per_seed.csv")
+        s = condition_summary(pd.read_csv(f)) if f.exists() else {}
+        print(f"{t:18s}" + (f"CTI {s['cti']:.2f} +- {s['cti_sem']:.2f} (9-cell accuracy {s['acc_cell']:.2f} vs intact {s['acc_ref']:.2f}; size kept {s['size_ret']:.2f}, rotation kept {s['rot_ret']:.2f}; {s['cti_sig']}/{s['cti_n']} seeds above chance)" if "cti" in s else "no CTI data (export with size_effect.py export, then analyze)"))
+
+
 def comparison_lines(out, tags, focus=None):
-    L = ["## Size effect by condition", "",
+    L = cti_lines(out, tags, focus) + ["## Size effect by condition", "",
          "| condition | seeds | PC1 share of the 5-DoF variance | size share (mean +- s.e.m.) | excess over null | t-test p (excess > 0) | seeds with p<.05 | seeds with monotone size order | mean cos between seeds' PC1 axes |", "|---|---|---|---|---|---|---|---|---|"]
     for t in tags:
         s = condition_summary(tag_results(out, t))

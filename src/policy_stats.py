@@ -369,6 +369,17 @@ if __name__ == "__main__":
     if args.counterfactual:
         table, sizes, early = counterfactual(args, rng)
         cols = ["success", "match", "max_match", "touch", "hit2", "grasp", "claw"]
+        from size_effect import perturbed_cti
+
+        main_run, _ = load(args.storage, parse_epochs(args.epochs)[-1], args.data)
+        main_run.params.motor_noise = 0.0
+        cti = perturbed_cti(main_run, getattr(main_run, args.controller), parse_epochs(args.epochs)[-1],
+                            ("swap", "shuffle_within_context", "shuffle_all_used", "constant_mean"), args.draws, rng)
+        print("Cell Transfer Index (headline; 1 = intact size x rotation structure, 0 = chance)")
+        print(cti.groupby("cond", sort=False)[["cti", "size_ret", "rot_ret", "acc_cell"]].mean().round(3).to_string())
+        if args.out:
+            cti.to_csv(args.out + "_cti.csv", index=False)
+        print("Legacy measures (success counts policy changes; not a size/rotation measure)")
         overall = table.groupby("cond")[cols].mean().round(3)
         by_ctx = table.groupby(["cond", "ctx"])[cols].mean().round(3)
         print(overall.to_string())

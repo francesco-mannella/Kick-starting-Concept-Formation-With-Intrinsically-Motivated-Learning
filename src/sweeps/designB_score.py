@@ -73,3 +73,9 @@ new_s, ref_s = training(NEW), training(REF)
 for sn in ("agent", "former"):
     print(f"{sn} success per seed: design B " + " ".join(f"{v:.2f}" for v in new_s[(sn, 'succ')].sort_index()) + " | original " + " ".join(f"{v:.2f}" for v in ref_s[(sn, 'succ')].sort_index()))
 print("stuck formers (success < 0.3): design B", int((new_s[("former", "succ")] < 0.3).sum()), "| original+friction", int((ref_s[("former", "succ")] < 0.3).sum()))
+
+print("\nCell Transfer Index (size x rotation structure kept from the intact run; headline measure, replaces the success cost above)\n")
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from size_effect import cti_headline
+cti_headline(os.path.expanduser("~/tmp/kss/ln/size_effect"), ["designB", "designB_shuf", "designB_const"])

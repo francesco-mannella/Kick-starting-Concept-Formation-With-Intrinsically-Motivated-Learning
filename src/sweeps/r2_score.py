@@ -54,3 +54,9 @@ for c in CONDS:
         cm = pd.Series({s: t[(t.cond == "constant_mean") & (t.ctx == ctx)].success.mean() for s, t in per.items()})
         d = base - cm
         print(f"  ctx {ctx} success intact {base.mean():.3f}, constant cost {d.mean():+.3f}+-{d.std() / np.sqrt(len(d)):.3f}")
+
+print("\nCell Transfer Index (size x rotation structure kept from the intact run; headline measure, replaces the success cost above)\n")
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from size_effect import cti_headline
+cti_headline(os.path.expanduser("~/tmp/kss/ln/size_effect"), ["s16", "s16_shuf", "s16_const"])
