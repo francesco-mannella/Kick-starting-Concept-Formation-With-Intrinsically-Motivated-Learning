@@ -227,6 +227,74 @@ def fig_epoch0():
     save(fig, "f7_epoch0")
 
 
+EYE_RUNS = {"d_int": ("Intact policy", INTACT, "-", "o"), "d_int_fz": ("Intact policy, eye frozen", INTACT, "--", "o"),
+            "d_const": ("Constant mean policy", SER["const"], "-", "D"), "d_const_fz": ("Constant mean policy, eye frozen", SER["const"], "--", "D")}
+EYE_BLOCKS = [(0, 5), (5, 10), (10, 15), (15, 20)]
+
+
+def safe_acc(d, ctx, rot0):
+    lab = se.cell_labels(ctx, rot0)
+    try:
+        return float((se.reference_predictions(d, ctx, rot0) == lab).mean())
+    except Exception:
+        return 1 / 9 if d.std(0).max() < 1e-9 else np.nan
+
+
+def eye_freeze(folder):
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+
+    rows = []
+    for f in sorted(Path(folder).glob("parasite_*_*.npz")):
+        z = np.load(f)
+        seed, epoch = (int(v) for v in re.search(r"parasite_(\d+)_(\d+)", f.name).groups())
+        ctx, rot0 = z["ctx"], z["rot0"]
+        lab = se.cell_labels(ctx, rot0)
+        cv = lambda x, y: cross_val_score(LinearDiscriminantAnalysis(), x, y, cv=StratifiedKFold(5, shuffle=True, random_state=0)).mean()
+        row = dict(seed=seed, epoch=epoch, eye_cell=cv(z["eye"][:, [0, 5, 10, 15, 20]].reshape(len(lab), -1), lab), eye_size=cv(z["eye"][:, 0], lab // 3))
+        for k in EYE_RUNS:
+            row[k] = safe_acc(z[k], ctx, rot0)
+            row[f"{k}_sd"] = float(z[k].std(0).mean())
+            for b, (i, j) in enumerate(EYE_BLOCKS):
+                row[f"{k}_b{b}"] = safe_acc(z[k][:, i:j], ctx, rot0)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def fig_eye_freeze(E, folder):
+    fig, axes = plt.subplots(1, 3, figsize=(9.2, 3.1), gridspec_kw=dict(width_ratios=[1, 1.15, 1.15]), constrained_layout=True)
+    z = np.load(Path(folder) / "parasite_100_001499.npz")
+    ax = axes[0]
+    jit = np.random.default_rng(0).uniform(-0.3, 0.3, (len(z["ctx"]), 2))
+    for c, col, nm in ((1, "#9cc7f2", "Small"), (2, "#257de0", "Medium"), (3, "#0d3f7a", "Large")):
+        m = z["ctx"] == c
+        ax.scatter(z["eye"][m, 0, 1] + jit[m, 0], z["eye"][m, 0, 0] + jit[m, 1], s=12, alpha=0.8, color=col, label=nm, edgecolor="white", linewidth=0.4)
+    ax.set_xlabel("Eye position, x")
+    ax.set_ylabel("Eye position, y")
+    ax.set_title("Gaze at step 50 (seed 100)", loc="left", fontsize=9)
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.18 * (hi - lo))
+    ax.legend(fontsize=7.5, loc="upper center", ncol=3, handletextpad=0.1, columnspacing=0.8)
+    x = np.arange(len(EYE_BLOCKS))
+    for ax, ep, title in ((axes[1], 0, "Epoch 0 (untrained)"), (axes[2], 1499, "Epoch 1499 (trained)")):
+        sub = E[E.epoch == ep]
+        for k, (nm, col, ls, mk) in EYE_RUNS.items():
+            m = [sub[f"{k}_b{b}"].mean() for b in range(len(EYE_BLOCKS))]
+            e = [sem(sub[f"{k}_b{b}"]) for b in range(len(EYE_BLOCKS))]
+            ax.errorbar(x, m, yerr=e, color=col, ls=ls, lw=2, marker=mk, ms=6, mfc=col if ls == "-" else SURFACE, mec=col, mew=1.5, capsize=2, label=nm)
+        ax.axhline(1 / 9, color=INK2, lw=1, ls=":")
+        ax.text(x[-1] + 0.15, 1 / 9 + 0.015, "chance", ha="right", fontsize=7.5, color=INK2)
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{51 + i}-{50 + j}" for i, j in EYE_BLOCKS])
+        ax.set_xlabel("Steps (policy chosen at step 50)")
+        ax.set_ylim(0, 1)
+        ax.set_title(title, loc="left", fontsize=9)
+    axes[1].set_ylabel("Decoding accuracy, 9 cells (CV)")
+    h, l = axes[1].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.62, 1.12), ncol=2, fontsize=7.5)
+    save(fig, "f11_eye_freeze")
+
+
 def per_class(res, tags):
     rows, conf_all, recs = [], np.zeros((9, 9)), []
     rng = np.random.default_rng(0)
@@ -354,7 +422,7 @@ def f2(x):
     return "--" if pd.isna(x) else f"{x:.2f}"
 
 
-def tables_and_numbers(R, T, P, seed_df, rob, cf_path):
+def tables_and_numbers(R, T, P, seed_df, rob, cf_path, E):
     tabs = HERE / "tables"
     num = {}
     tags = [t for t in RUNS if t in R]
@@ -416,6 +484,14 @@ def tables_and_numbers(R, T, P, seed_df, rob, cf_path):
     num["Rho107"] = f"{stats.spearmanr(seed_df.acc_ref, seed_df.touch)[0]:.2f}"
     num["Acc107"] = f"{seed_df[seed_df.seed == 107].acc_ref.iloc[0]:.2f}"
     num["AccOthersMin"], num["AccOthersMax"] = f"{seed_df[seed_df.seed != 107].acc_ref.min():.2f}", f"{seed_df[seed_df.seed != 107].acc_ref.max():.2f}"
+    for ep, nm in ((0, "Zero"), (1499, "Late")):
+        sub = E[E.epoch == ep]
+        for k, key in (("d_int", "Intact"), ("d_int_fz", "Frozen"), ("d_const", "Const"), ("d_const_fz", "ConstFrozen")):
+            num[f"Eye{key}{nm}"] = f"{sub[k].mean():.2f}"
+            num[f"Eye{key}Sd{nm}"] = f"{sub[k + '_sd'].mean():.3f}"
+            num[f"Eye{key}First{nm}"] = f"{sub[k + '_b0'].mean():.2f}"
+    num["EyeDecodeCell"], num["EyeDecodeSize"] = f"{E.eye_cell.mean():.2f}", f"{E.eye_size.mean():.2f}"
+    num["EyeSeeds"] = str(E.seed.nunique())
     num["SpreadRatioZero"] = f"{EPOCH_DIAG['spread'][0] / EPOCH_DIAG['norm'][0]:.3f}"
     num["SpreadRatioLate"] = f"{EPOCH_DIAG['spread'][1] / EPOCH_DIAG['norm'][1]:.3f}"
     spell = str.maketrans({"0": "Zero", "1": "One", "5": "Five", "6": "Six", "7": "Seven"})
@@ -428,6 +504,7 @@ def main():
     ap.add_argument("--backfill", required=True)
     ap.add_argument("--results", default=str(Path.home() / "tmp/kss/ln/size_effect"))
     ap.add_argument("--counterfactual", required=True)
+    ap.add_argument("--eyefreeze", default=str(Path.home() / "tmp/kss/ln/eye_freeze"))
     a = ap.parse_args()
     (HERE / "figures").mkdir(exist_ok=True)
     (HERE / "tables").mkdir(exist_ok=True)
@@ -446,7 +523,10 @@ def main():
     fig_clustering(P)
     P.to_csv(HERE / "tables" / "per_class_per_seed.csv", index=False)
     rob = robustness(a.results)
-    tables_and_numbers(R, T, P, seed_df, rob, a.counterfactual)
+    E = eye_freeze(a.eyefreeze)
+    fig_eye_freeze(E, a.eyefreeze)
+    E.to_csv(HERE / "tables" / "eye_freeze_per_seed.csv", index=False)
+    tables_and_numbers(R, T, P, seed_df, rob, a.counterfactual, E)
     print("done")
 
 

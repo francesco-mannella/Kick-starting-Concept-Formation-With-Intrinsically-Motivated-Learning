@@ -24,7 +24,7 @@
 \maketitle
 
 \begin{abstract}
-\noindent Counterfactual manipulations of the policy map (shuffling, swapping or averaging the policies stored in its prototypes) are used to ask whether the movement of the agent depends on what the map has learned. Until now such comparisons were summarised by the episode success rate, the touch share and the hit rate. We show that these measures do not answer the question: in a single illustrative run, shuffled policies reach a higher success rate than the intact ones. We introduce the \emph{Cell Transfer Index} (CTI), a scalar between 0 and 1 that measures how much of the object-specific movement of the intact agent (its dependence on object size and rotation) is preserved when its policies are manipulated, and a mutual-information counterpart, the \emph{MI transfer}, which measures how much object information survives irrespective of its code. Across 13 experimental conditions and \numNIntact{} trained agents, every manipulation removes most of the intact structure (CTI \numCtiShuf{} for shuffling all used prototypes, \numCtiSwap{} for swapping contexts, \numCtiConst{} for the constant mean policy, \numCtiEpZero{} for an untrained agent) and only shuffling within the context of each prototype keeps part of it (\numCtiWithin{}); the shuffle-based values depend on the random draw by about 0.1. The MI transfer shows that shuffled and swapped agents still carry about half of the object information (\numMitShuf{} and \numMitSwap{}), in a different code. A time course over 1500 training epochs shows that the intact movement is already decodable before any policy is learned, which means that decodability alone is not evidence of learning and that the intact-versus-manipulated gap is the relevant quantity. We discuss the limits of the measures.
+\noindent Counterfactual manipulations of the policy map (shuffling, swapping or averaging the policies stored in its prototypes) are used to ask whether the movement of the agent depends on what the map has learned. Until now such comparisons were summarised by the episode success rate, the touch share and the hit rate. We show that these measures do not answer the question: in a single illustrative run, shuffled policies reach a higher success rate than the intact ones. We introduce the \emph{Cell Transfer Index} (CTI), a scalar between 0 and 1 that measures how much of the object-specific movement of the intact agent (its dependence on object size and rotation) is preserved when its policies are manipulated, and a mutual-information counterpart, the \emph{MI transfer}, which measures how much object information survives irrespective of its code. Across 13 experimental conditions and \numNIntact{} trained agents, every manipulation removes most of the intact structure (CTI \numCtiShuf{} for shuffling all used prototypes, \numCtiSwap{} for swapping contexts, \numCtiConst{} for the constant mean policy, \numCtiEpZero{} for an untrained agent) and only shuffling within the context of each prototype keeps part of it (\numCtiWithin{}); the shuffle-based values depend on the random draw by about 0.1. The MI transfer shows that shuffled and swapped agents still carry about half of the object information (\numMitShuf{} and \numMitSwap{}), in a different code. A time course over 1500 training epochs shows that the intact movement is already decodable before any policy is learned, because the controller reacts to the object-dependent gaze position, which means that decodability alone is not evidence of learning and that the intact-versus-manipulated gap is the relevant quantity. We discuss the limits of the measures.
 \end{abstract}
 
 \section{Introduction}
@@ -62,16 +62,48 @@ An untrained agent (epoch 0) is used as a further reference. Neither the data no
 \end{figure}
 
 \section{The measures}
+\subsection{The decoder}
+The measures need a way to ask whether a trajectory ``contains'' the object it came from. We use a \emph{decoder}: a classifier that receives the trajectory of one episode and outputs a guess of the cell (size $\times$ rotation, 9 possibilities) of the object.
+
+For each run (one seed) let $x_i\in\mathbb{R}^{100}$ be the trajectory of episode $i$ (5 joints $\times$ 20 steps) and $c_i\in\{1,\dots,9\}$ its cell. The decoder has two stages. First, a principal component analysis (PCA) compresses the 100 numbers to the 10 directions of largest variation; this avoids fitting 100 dimensions with only 180 episodes. Second, a linear discriminant analysis (LDA) learns, from labelled examples, a set of linear boundaries that separate the 9 cells in that 10-dimensional space; a new trajectory is assigned to the cell on whose side of the boundaries it falls. The decoder is \emph{linear and simple on purpose}: if it succeeds, the cell is readable from the trajectory in a plain way, and not through a flexible classifier that could learn arbitrary noise.
+
+A decoder is useful only if its accuracy is measured on episodes it has not been fitted on. Two uses are made of it.
+
+\paragraph{Intact reference (cross-validation).} The reference $A_\text{intact}$ should tell how well the cell can be read from the intact movement \emph{by a decoder that has not seen the episode it is asked about}. This is the point of cross-validation.
+
+\emph{The problem.} A decoder has free parameters. If it is fitted on the 180 episodes and then tested on the same 180, it can score well by memorising the particular noise of these episodes, even when no general relation between trajectory and cell exists. The accuracy on the fitting data therefore overestimates the accuracy on new episodes, and using it as the denominator of the CTI would make every CTI look smaller than it is. A fair estimate needs test episodes that were not used for fitting. We cannot simply generate new ones, since they must be the same episodes that the manipulated runs see; instead we hold part of the 180 out in turn.
+
+\emph{The procedure (5-fold, stratified).}
+\begin{enumerate}
+\item The 180 episodes are put in random order once (fixed seed 0) and split into 5 folds of 36 episodes. The split is stratified: each fold contains exactly 4 episodes of each of the 9 cells, so that every fold has the same class balance as the whole set.
+\item Round $k=1,\dots,5$: the decoder is fitted on the 4 folds other than $k$ (144 episodes), and then predicts the cell of the 36 episodes of fold $k$, which it has never seen.
+\item After 5 rounds every episode has been predicted exactly once, always by a decoder fitted without it. $A_\text{intact}$ is the fraction of the 180 predictions that equal the true cell. The confusion matrix and the mutual information of the intact run (below) are computed from the same 180 predictions.
+\end{enumerate}
+Each fit uses 144 episodes (16 per cell) and the test uses the remaining 36, so every episode is used for fitting in 4 rounds and for testing in 1. The estimate is not the accuracy of one particular decoder but the average over 5 decoders that differ slightly in their training sets.
+
+\emph{Everything is refitted inside each round.} The PCA is part of the pipeline: its 10 directions are computed from the 144 training episodes only and then applied to the held-out fold. If the PCA were computed on all 180 episodes before splitting, the held-out episodes would already have shaped the representation, and the test would no longer be clean (information leak).
+
+\emph{What the ``shuffle'' is.} The random ordering in step 1 only decides which episodes go in which fold. It does not shuffle labels and has nothing to do with the policy-shuffle manipulation. With a different seed the folds would differ and the accuracy would change slightly (a few hundredths for one run); we use one fixed split, which is a limitation reported below.
+
+\emph{Why this reference and not another.} Cross-validation answers ``how well is the cell readable from \emph{new} intact episodes''. Scoring the manipulated run with a decoder fitted on all 180 intact episodes (next paragraph) is also a test on new data, because the manipulated trajectories were not used for fitting. The two numbers in the CTI are therefore both out-of-sample: the numerator on the manipulated run, the denominator on held-out intact episodes. The only advantage of the manipulated run is that its decoder is trained on 180 rather than 144 episodes, a small difference that makes the CTI very slightly conservative. A large value above 1 is only seen when the manipulation leaves the run unchanged, because the decoder is then scored on the very episodes it was fitted on.
+
+\paragraph{Scoring a manipulated run.} One decoder is fitted on all 180 intact episodes and then applied, without refitting, to the 180 trajectories produced by the manipulated agent on the same episodes. The fraction of correct predictions is $A_\text{cond}$. Not refitting is essential: the question is whether the manipulated agent still moves in the way the intact decoder has learned to read, and a decoder refitted on the manipulated run would also succeed if the manipulated movement were merely a different, equally informative code.
+
 \subsection{Cell Transfer Index}
-For each run (one seed) let $x_i\in\mathbb{R}^{100}$ be the trajectory of episode $i$ and $c_i\in\{1,\dots,9\}$ its cell. A decoder (principal component analysis to 10 components followed by a linear discriminant classifier) is evaluated in two ways.
-
-\paragraph{Intact reference.} The cross-validated accuracy $A_\text{intact}$ is obtained on the intact run only. The 180 episodes are shuffled once (fixed seed) and divided into 5 stratified folds of 36 episodes (4 per cell). In each of 5 rounds the pipeline (PCA included) is fitted on 4 folds (144 episodes) and predicts the held-out fold. Every episode is thus predicted once by a decoder that never saw it, and $A_\text{intact}$ is the fraction of correct predictions. The shuffle here only randomises the assignment of episodes to folds; it has nothing to do with the manipulation of the policies.
-
-\paragraph{Scoring a manipulated run.} A decoder is fitted once on all 180 intact episodes and applied, without refitting, to the 180 trajectories of the manipulated run; its accuracy is $A_\text{cond}$. The index is
+The Cell Transfer Index rescales the accuracy of the manipulated run so that it can be compared between runs and conditions:
 \begin{equation}
 \cti=\frac{A_\text{cond}-1/9}{A_\text{intact}-1/9}.
 \end{equation}
-$\cti=1$ means that the manipulated agent produces the object-specific movement of the intact agent; $\cti=0$ means that the intact decoder reads nothing from it. Values below 0 are possible, and values above 1 appear when the manipulation leaves the run unchanged (the decoder is then scored on episodes it was fitted on). The \emph{size kept} and \emph{rotation kept} indices are computed in the same way from the size and rotation parts of the predictions (chance $1/3$). Values are computed per seed and summarised by the mean and standard error over seeds.
+
+\paragraph{Why subtract $1/9$.} With 9 equally frequent cells, a decoder that has no information (it guesses) is correct in $1/9\approx 0.11$ of the episodes. An accuracy of $0.11$ therefore means ``nothing is readable'', and only the part of the accuracy above $0.11$ is evidence of information. The numerator $A_\text{cond}-1/9$ is the excess over guessing, and the denominator $A_\text{intact}-1/9$ is the excess the intact agent itself reaches.
+
+\paragraph{Why $\cti=0$ means that the intact decoder reads nothing.} If $A_\text{cond}=1/9$, the numerator is zero: the manipulated movement is classified no better than by guessing. Values slightly below 0 are noise around chance, or a systematic mislabelling.
+
+\paragraph{Why $\cti=1$ means that the movement is the intact one.} If $A_\text{cond}=A_\text{intact}$, the numerator equals the denominator: the intact decoder reads the manipulated movement as well as it reads held-out intact movement, which is the best it can do. In this sense the manipulated agent produces the object-specific movement of the intact agent. By construction the intact run has $\cti=1$. Values above 1 can appear when the manipulation changes almost nothing: the decoder is then scored on episodes it was fitted on, which is easier than the held-out reference.
+
+\paragraph{Why divide by the intact excess.} Intact accuracy differs between seeds and conditions (0.68--0.76 here). Dividing by it expresses the result as a fraction of what was achievable, so that $\cti=0.5$ always means ``half of the readable object-specific movement is left''. It is a ratio of excesses over chance, not a probability.
+
+The \emph{size kept} and \emph{rotation kept} indices are computed in the same way from the size and the rotation part of the same predictions (3 classes each, chance $1/3$). Values are computed per seed and summarised by the mean and standard error over seeds.
 
 \subsection{MI transfer}
 The decoder output defines a channel. The confusion matrix between the true and the predicted cell gives the plug-in mutual information $\hat I(c;\hat c)$ in bits, a lower bound of $I(c;x)$ by the data-processing inequality. The plug-in estimate is biased upwards for 180 samples and a $9\times 9$ table, so the mean of a permutation null (100 permutations of the labels) is subtracted, $I'=\hat I-\overline{\hat I_\text{null}}$. The MI transfer is
@@ -168,7 +200,7 @@ The MIN sweep (10 seeds) was re-evaluated at \numTcEpochs{} checkpoints, every 5
 
 \paragraph{Dependence on the random draw.} The shuffle-all and within-context manipulations use a single random permutation per run. A first re-evaluation of the same MIN checkpoints with a different permutation gave a mean CTI (epochs $\ge 50$) of 0.03 for shuffling all prototypes against \numTcCtiShuffle{} here, and 0.25 against \numTcCtiWithin{} within context; swap ($-0.05$ against \numTcCtiSwap) agrees better, and the constant mean policy is deterministic (0.04 in both). The per-seed difference between the two draws is 0.11 on average for the shuffle over all prototypes (correlation of the per-seed means 0.21) and 0.09 within context. The standard errors reported in this report reflect the variation between seeds, not between draws, and the level of the shuffle-based values is correspondingly uncertain by about 0.1. All draws remain far below the intact value 1 and the qualitative ordering is the same.
 
-The intact decoding accuracy is \numTcAccZero{} already at epoch 0 and stays between \numTcAccMin{} and \numTcAccMax{} for the whole training. The intact movement is thus decodable before any policy is learned.
+The intact decoding accuracy is \numTcAccZero{} already at epoch 0 and stays between \numTcAccMin{} and \numTcAccMax{} for the whole training. The intact movement is thus decodable before any policy is learned; the next section shows why.
 
 \begin{figure}[H]
 \centering
@@ -185,9 +217,46 @@ The intact decoding accuracy is \numTcAccZero{} already at epoch 0 and stays bet
 \end{figure}
 
 \subsection{Why the intact movement is decodable at epoch 0}
-For one seed (MIN, seed 100) we inspected the checkpoints at epochs 0 and 1499 (Fig.~\ref{fig:epoch0}). At epoch 0 the 36 evaluation episodes select only 2 distinct nodes, and 4 nodes qualify as used in the 180 perturbed episodes (21 at epoch 1499; 16 chosen nodes in the 36 evaluation episodes). The policies of the used nodes are nearly identical: their spread is \numSpreadRatioZero{} of their norm, against \numSpreadRatioLate{} at epoch 1499. Replacing them by shuffled or averaged policies changes the trajectories very little at epoch 0 (mean absolute change 0.07 and 0.03) and much more after learning (0.28 and 0.13). The manipulated run is then almost the intact run, which explains the high CTI at the first epoch.
+\paragraph{The policy is a closed-loop controller.} A stored policy is not a fixed motor pattern but the weight vector $W$ of a small controller. Every 5 steps the action is computed from the current sensory state,
+\begin{equation}
+a_t = \tanh\!\big(W^\top h([\,\text{touch}_t,\ \text{joints}_t,\ \text{eye}_t\,])\big) + a_\text{base},
+\end{equation}
+where $h$ is a fixed input map and $\text{eye}_t$ is the position of the gaze. Before step 50 the policy weights are zero and all episodes reach the same posture; at step 50 a prototype is selected and its policy is applied. The decoder window (steps 51--70) is therefore the first 20 steps under the chosen policy, and the object is reached only from about step 60--65. In this window the touch input is mostly zero and the joint input starts from the same posture, so the only input that depends on the object is the eye position. The gaze is sampled from the saliency of the scene, which is high on the object, so it lands on different places for objects of different size and rotation (Fig.~\ref{fig:eye}, left). From the eye positions of the window alone the cell is decoded with accuracy \numEyeDecodeCell{} and the size, from the single gaze sample at step 50, with \numEyeDecodeSize{} (chance 0.11 and 0.33).
 
-Even so, the intact movement is already decodable. Two sources can contribute at epoch 0: the mechanics and the touch feedback of the loop (the arm meets objects of different size and rotation at different places) and the object-dependent selection among a few prototypes whose policies differ slightly. The present data do not allow us to apportion the two. What the epoch-0 result shows is that decodability of the movement is not, by itself, evidence of a learned mapping, and that the policy-driven part is what disappears when the policies are replaced, that is the gap between the intact and manipulated runs.
+\paragraph{Untrained prototypes differ little.} At epoch 0 (MIN, seed 100) the 36 evaluation episodes select only 2 distinct nodes, and 4 nodes qualify as used in the 180 perturbed episodes (21 at epoch 1499). The spread of their policies is \numSpreadRatioZero{} of their norm, against \numSpreadRatioLate{} at epoch 1499, and replacing them by shuffled or averaged policies changes the trajectories little (mean absolute change 0.07 and 0.03, against 0.28 and 0.13 at epoch 1499; Fig.~\ref{fig:epoch0}). The manipulated run is then almost the intact run, which explains the high CTI at the first epochs.
+
+\paragraph{Frozen-eye test.} To separate the contribution of the gaze from that of the selected policy, the 10 MIN seeds were evaluated at epochs 0 and 1499 on the same 180 episodes in four conditions: the intact policies or the constant mean policy, each with the normal eye input or with the eye input of the controller frozen to its average over the run. Freezing acts only on the input of the controller; the selection of the prototype at step 50, which uses the visual maps, is unchanged. Each run is scored by its own cross-validated decoder (the decoder of Section~3.1), so the numbers measure how much the movement of that run depends on the object, not how similar it is to the intact one. Table~\ref{tab:eye} and Fig.~\ref{fig:eye} give the results.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Epoch 0} & \multicolumn{2}{c}{Epoch 1499} \\
+Condition & accuracy & trajectory s.d. & accuracy & trajectory s.d. \\
+\midrule
+Intact policy & \numEyeIntactZero & \numEyeIntactSdZero & \numEyeIntactLate & \numEyeIntactSdLate \\
+Intact policy, eye frozen & \numEyeFrozenZero & \numEyeFrozenSdZero & \numEyeFrozenLate & \numEyeFrozenSdLate \\
+Constant mean policy & \numEyeConstZero & \numEyeConstSdZero & \numEyeConstLate & \numEyeConstSdLate \\
+Constant mean policy, eye frozen & \numEyeConstFrozenZero & \numEyeConstFrozenSdZero & \numEyeConstFrozenLate & \numEyeConstFrozenSdLate \\
+\bottomrule
+\end{tabular}
+\caption{Frozen-eye test, MIN, \numEyeSeeds{} seeds. Cross-validated accuracy of the 9 cells (chance 0.11) on steps 51--70 for each run with its own decoder, and mean standard deviation of the trajectories across episodes. Mean over seeds.}
+\label{tab:eye}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Epoch 0.} With one policy for all used nodes and the eye frozen, the trajectories of all objects are identical in the window up to numerical precision (s.d.\ \numEyeConstFrozenSdZero) and nothing can be decoded. Giving back the eye input alone (constant mean policy) restores the full accuracy (\numEyeConstZero{} against \numEyeIntactZero{} intact); giving back the selected nodes alone (intact policies, eye frozen) gives \numEyeFrozenZero. At epoch 0 the decodability of the movement is thus produced mainly by the gaze input to the controller, and to a smaller extent by which of the few, nearly identical, prototypes is selected.
+\item \textbf{Epoch 1499.} Freezing the eye hardly changes the accuracy of the intact agent (\numEyeFrozenLate{} against \numEyeIntactLate): after training the objects select different policies, and these produce object-specific movement by themselves. With a single policy and the eye frozen, the first steps are at chance (\numEyeConstFrozenFirstLate{} on steps 51--55) and accuracy rises only at the end of the window, when the arm reaches the object and the touch input enters the loop (\numEyeConstFrozenLate{} over steps 51--70).
+\end{itemize}
+
+\paragraph{Consequences.} The same level of decodability has different origins before and after training: before, the controller reacts to an object-dependent sensory input (the gaze); after, the selected policy differs between objects. Absolute decodability is therefore not a measure of learning. The policy manipulations used by the CTI leave the gaze input untouched, so the gaze-driven part of the movement survives every manipulation; this is why the CTI is high at epoch 0 and why only the gap between the intact and the manipulated runs, which opens as the policies differentiate, reflects the learned mapping.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{f11_eye_freeze}
+\caption{Frozen-eye test, MIN, 10 seeds. Left: gaze position at step 50 for the 180 episodes of seed 100, by object size (positions lie on the pixel grid of the scene; jittered for visibility). Centre and right: cross-validated decoding accuracy of the 9 cells in blocks of 5 steps after the policy is chosen, at epochs 0 and 1499, for the intact and constant mean policies with normal (filled, solid) or frozen (open, dashed) eye input; mean and s.e.m.\ over seeds. Where the trajectories are identical across episodes the accuracy is set to chance.}
+\label{fig:eye}
+\end{figure}
 
 \begin{figure}[H]
 \centering
@@ -243,7 +312,7 @@ Because the 9 classes are defined by the experimenter, an unsupervised check was
 
 \section{Limitations}\label{sec:limits}
 \begin{itemize}
-\item \textbf{Decodability is not learning.} The intact movement is decodable at epoch 0, so the absolute accuracy of the intact decoder is not a learning signal. Only the difference between intact and manipulated runs is.
+\item \textbf{Decodability is not learning.} The intact movement is decodable at epoch 0 because the controller reacts to the object-dependent gaze input, so the absolute accuracy of the intact decoder is not a learning signal. Only the difference between intact and manipulated runs is. The policy manipulations do not touch the gaze input, whose contribution is common to all runs.
 \item \textbf{CTI measures preservation of a code, not loss of information.} A fixed decoder is sensitive to any shift of the manipulated trajectories (offset, scale, variance), not only to a loss of the object dependence. The MI transfer is also computed with the fixed decoder and does not remove this ambiguity. Checks that would: a decoder refitted within each manipulated run, standardised trajectories, and a control that matches the variance of the intact trajectories to that of the manipulated run. None was run.
 \item \textbf{The classes are experimenter-defined.} The per-class and clustering analyses show separability of the cells on average; they do not show that every cell is a distinct behaviour in every run.
 \item \textbf{Joint space.} The measures use joint trajectories and a window of 20 steps after the onset, not the tip kinematics, and do not consider later contacts.
