@@ -970,7 +970,8 @@ class Main:
         # Main loop through time steps and episodes
         smcycles = [
             SensoryMotorCircle(self, self.params.action_steps, rng=controller.rng)
-        ] * batch_size
+            for _ in range(batch_size)
+        ]
         for t in range(1, self.params.stime + 1):
             if t < self.params.stime:
                 for episode in range(batch_size):
