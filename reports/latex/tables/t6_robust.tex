@@ -1,0 +1,18 @@
+\begin{tabular}{llrrrr}
+\toprule
+Decoder & Window & MIN shuffle & MIN const. & S16 shuffle & S16 const. \\
+\midrule
+PCA 10 + LDA (default) & steps 51-70 & 0.09 & 0.05 & 0.11 & 0.18 \\
+PCA 10 + LDA (default) & steps 51-60 & 0.09 & 0.03 & 0.11 & 0.17 \\
+PCA 10 + LDA (default) & steps 61-70 & 0.10 & 0.08 & 0.12 & 0.16 \\
+PCA 5 + LDA & steps 51-70 & 0.10 & 0.05 & 0.10 & 0.15 \\
+PCA 5 + LDA & steps 51-60 & 0.05 & 0.03 & 0.12 & 0.12 \\
+PCA 5 + LDA & steps 61-70 & 0.09 & 0.04 & 0.10 & 0.14 \\
+PCA 20 + LDA & steps 51-70 & 0.08 & 0.11 & 0.16 & 0.23 \\
+PCA 20 + LDA & steps 51-60 & 0.08 & 0.02 & 0.10 & 0.22 \\
+PCA 20 + LDA & steps 61-70 & 0.09 & 0.09 & 0.15 & 0.24 \\
+Standardise + PCA 10 + nearest centroid & steps 51-70 & 0.04 & 0.04 & 0.09 & 0.07 \\
+Standardise + PCA 10 + nearest centroid & steps 51-60 & 0.01 & 0.00 & 0.11 & 0.10 \\
+Standardise + PCA 10 + nearest centroid & steps 61-70 & 0.06 & 0.05 & 0.07 & 0.12 \\
+\bottomrule
+\end{tabular}

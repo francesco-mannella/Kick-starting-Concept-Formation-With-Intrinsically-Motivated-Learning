@@ -7,16 +7,21 @@ An organizing map gtmp whose topology can be guided by a teaching signal.
 Generalizes SOMs.
 """
 
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
+
 
 def is_2d(func):
     func.type = "2d"
     return func
 
+
 def is_1d(func):
     func.type = "1d"
     return func
+
 
 @is_1d
 def radial(mean, sigma, size):
@@ -32,8 +37,9 @@ def radial(mean, sigma, size):
 
     x = torch.arange(size, dtype=torch.float)
     diff = x.view(1, -1) - mean.view(-1, 1)
-    radial_basis = torch.exp(-0.5 * (sigma ** -2) * (diff ** 2))
+    radial_basis = torch.exp(-0.5 * (sigma**-2) * (diff**2))
     return radial_basis
+
 
 @is_2d
 def radial2d(mean, sigma, size):
@@ -63,16 +69,27 @@ def radial2d(mean, sigma, size):
         torch.Tensor: each row is a flattened radial basis in
                  the (sqrt(size), sqrt(size)) space
     """
-    grid_points = make_grid(np.sqrt(size))
+    grid_points = cached_grid(np.sqrt(size))
     diff = grid_points.unsqueeze(0) - mean.unsqueeze(1)
-    radial_basis = torch.exp(-0.5 * (sigma ** -2) * torch.norm(diff, dim=-1) **2)
+    radial_basis = torch.exp(-0.5 * (sigma**-2) * diff.pow(2).sum(dim=-1))
 
     return radial_basis
+
 
 def make_grid(side):
     """Creates a grid of points in 2D space."""
     ranges = torch.arange(0, side, dtype=torch.float)
     return torch.cartesian_prod(ranges, ranges)
+
+
+_grid_cache = {}
+
+
+def cached_grid(side):
+    key = (int(round(side)), str(torch.get_default_device()))
+    if key not in _grid_cache:
+        _grid_cache[key] = make_grid(side)
+    return _grid_cache[key]
 
 
 class STM(torch.nn.Module):
@@ -87,6 +104,7 @@ class STM(torch.nn.Module):
         extrinsic_distances=None,
         radial_fun=radial2d,
         external_radial_prop=0.2,
+        weights_init_sigma=1.0,
         **kwargs,
     ):
         """
@@ -105,6 +123,7 @@ class STM(torch.nn.Module):
         self.sigma = sigma
         self.learn_intrinsic_distances = learn_intrinsic_distances
         self.extrinsic_distances = extrinsic_distances
+        self.forced_winners = None
         self.radial_fun = radial_fun
         self.side = np.sqrt(output_size)
         self.grid = make_grid(self.side)
@@ -113,9 +132,10 @@ class STM(torch.nn.Module):
         self.external_radials = None
         self.external_radial_prop = external_radial_prop
 
-        self.kernel = torch.nn.Parameter(torch.zeros(input_size, output_size),
-                                         requires_grad=True)
-        torch.nn.init.xavier_normal_(self.kernel)
+        self.kernel = torch.nn.Parameter(
+            torch.zeros(input_size, output_size), requires_grad=True
+        )
+        torch.nn.init.xavier_normal_(self.kernel, gain=weights_init_sigma)
 
     def forward(self, x):
         norms2, radials = self.get_norms_and_activation(x)
@@ -128,11 +148,16 @@ class STM(torch.nn.Module):
 
     def get_norms_and_activation(self, x):
         # compute norms
-        norms = torch.norm(x.unsqueeze(-1) - self.kernel.unsqueeze(0), dim=1)
-        norms2 = norms.pow(2)
+        norms2 = (
+            x.pow(2).sum(dim=1, keepdim=True)
+            - 2 * x @ self.kernel
+            + self.kernel.pow(2).sum(dim=0)
+        ).clamp_min(0)
 
         # compute activation
         wta = norms2.argmin(dim=-1).detach().float()
+        if self.forced_winners is not None:
+            wta = self.forced_winners
         wta = torch.stack((wta // self.side, wta % self.side)).T
         radials = self.radial_fun(wta, self.sigma, self.output_size)
         radials = radials / (self.sigma * np.sqrt(np.pi * 2))
@@ -140,14 +165,19 @@ class STM(torch.nn.Module):
         self.internal_radials = radials
 
         if self.external_radials is not None:
-            radials = (1 - self.external_radial_prop)*radials + \
-                    self.external_radial_prop*self.external_radials
+            radials = (
+                1 - self.external_radial_prop
+            ) * radials + self.external_radial_prop * self.external_radials
 
         return norms2, radials
 
     def backward(self, radials):
-        radials = radials / radials.sum(dim=1).reshape(-1, 1)
-        x = torch.matmul(radials, self.kernel.T)
+        radials = radials / (radials.sum(dim=1).reshape(-1, 1) + 1e-5)
+
+        # CHANGE: Use single prototype instead of weighted average.
+        # x = torch.matmul(radials, self.kernel.T)
+        x = self.kernel.T[radials.argmax(dim=-1)]
+
         return x
 
     def loss(self, radial_norms2, extrinsic=None):
@@ -171,13 +201,39 @@ class SMSTM(STM):
     ):
         super(SMSTM, self).__init__(**kwargs)
         self.lr = learning_rate
+        self.modulate = 1.0
         self.optimizer = torch.optim.Adam(self.parameters(), lr=learning_rate)
 
     def spread(self, x):
-        return super(SMSTM, self).spread(torch.tensor(x, dtype=torch.float)).cpu().detach().numpy()
+        return (
+            super(SMSTM, self)
+            .spread(torch.tensor(x, dtype=torch.float))
+            .cpu()
+            .detach()
+            .numpy()
+        )
+
+    def distances(self, x):
+        with torch.no_grad():
+            x = torch.tensor(x, dtype=torch.float)
+            return (
+                x.pow(2).sum(dim=1, keepdim=True)
+                - 2 * x @ self.kernel
+                + self.kernel.pow(2).sum(dim=0)
+            ).clamp_min(0).numpy()
+
+    def get_activation(self, x):
+        activation = super(SMSTM, self).forward(torch.tensor(x, dtype=torch.float))
+        return activation.cpu().detach().numpy()
 
     def backward(self, x):
-        return super(SMSTM, self).backward(torch.tensor(x, dtype=torch.float)).cpu().detach().numpy()
+        return (
+            super(SMSTM, self)
+            .backward(torch.tensor(x, dtype=torch.float))
+            .cpu()
+            .detach()
+            .numpy()
+        )
 
     def get_point_and_representation(self, out, sigma=None):
         out = torch.tensor(out, dtype=torch.float)
@@ -188,41 +244,66 @@ class SMSTM(STM):
         idx = torch.argmax(out, dim=1).detach().float()
         point = torch.stack((idx // self.side, idx % self.side)).T
 
-        distance = point.reshape(-1, 1, 2) - self.grid.reshape(1, -1, 2)
-        distance = torch.norm(distance, dim=2)
-        rep = torch.exp(-0.5 * (sigma**-2) * (distance) ** 2)
-        rep = rep / rep.sum(dim=1).reshape(-1, 1)
+        radials = self.radial_fun(point, sigma, self.output_size)
+        radials = radials / (sigma * np.sqrt(np.pi * 2))
+        radials = radials / (torch.sum(radials, dim=1).reshape(-1, 1) + 1e-5)
 
-        return point.cpu().numpy(), rep.cpu().numpy()
+        return point.cpu().numpy(), radials.cpu().numpy()
 
     def getRepresentation(self, point, sigma=None):
         if sigma is None:
             sigma = self.sigma
 
-        distance = point.reshape(-1, 1, 2) - self.grid.cpu().numpy().reshape(1, -1, 2)
-        distance = np.linalg.norm(distance, axis=2)
-        rep = np.exp(-0.5 * (sigma**-2) * (distance) ** 2)
-        rep = rep / rep.sum(1).reshape(-1, 1)
-        return rep
+        point = torch.tensor(point, dtype=torch.float)
+        radials = self.radial_fun(point, sigma, self.output_size)
+        radials = radials / (sigma * np.sqrt(np.pi * 2))
+        radials = radials / (torch.sum(radials, dim=1).reshape(-1, 1) + 1e-5)
+
+        return radials.cpu().numpy()
 
     def update_params(self, sigma=None, lr=None):
         if sigma is not None:
-            self.sigma = sigma
+            self.sigma = torch.tensor(sigma)
         if lr is not None:
-            self.lr = lr
-        self.optimizer.param_groups[0]['lr'] = lr
+            self.modulate = lr
 
-    def update(self, data, dists):
+    def anchored_winners(self, norms2, anchor):
+        proximity = anchor / anchor.amax(dim=1, keepdim=True)
+        return (norms2 / proximity.clamp_min(1e-12)).argmin(dim=-1).float()
+
+    def update(self, data, dists, winners=None, ema_eta=None, anchor=None):
         assert len(data.shape) == 2
         assert data.shape[1] == self.input_size
         data = torch.tensor(data, dtype=torch.float)
         dists = torch.tensor(dists, dtype=torch.float)
-        self.optimizer.zero_grad()
-        out = self(data)
-        loss = self.loss(out, dists)
-        loss.backward()
-        self.optimizer.step()
-        return loss
+        self.forced_winners = None if winners is None else torch.tensor(winners, dtype=torch.float)
+        if anchor is not None:
+            with torch.no_grad():
+                norms2, _ = self.get_norms_and_activation(data)
+                self.forced_winners = self.anchored_winners(norms2, torch.tensor(anchor, dtype=torch.float))
+        try:
+            if ema_eta is not None:
+                return self.ema_step(data, dists, ema_eta)
+            self.optimizer.zero_grad()
+            out = self(data)
+            loss = self.loss(out, dists) * self.modulate
+            loss.backward()
+            self.optimizer.step()
+            return loss
+        finally:
+            self.forced_winners = None
+
+    def ema_step(self, data, dists, eta):
+        with torch.no_grad():
+            norms2, _ = self.get_norms_and_activation(data)
+            wta = norms2.argmin(dim=-1).float() if self.forced_winners is None else self.forced_winners
+            wta = torch.stack((wta // self.side, wta % self.side)).T
+            phi = (self.radial_fun(wta, self.sigma, self.output_size) * dists).float()
+            mass = phi.sum(0)
+            mean = (phi.T @ data) / mass.clamp_min(1e-12).unsqueeze(1)
+            gain = eta * mass / (1 + mass)
+            self.kernel += gain.unsqueeze(0) * (mean.T - self.kernel)
+            return (phi * norms2).mean()
 
     def set_weights(self, weights):
         with torch.no_grad():
@@ -240,7 +321,7 @@ if __name__ == "__main__":
     min_sigma = 1
     initial_lr = 0.1
     stime = 10000
-    decay_window = stime / 4
+    decay_window = stime / 8
 
     loss = []
 
@@ -254,7 +335,7 @@ if __name__ == "__main__":
 
         # update learning rate and sigma in the graph
         som_layer.sigma = curr_sigma
-        optimizer.param_groups[0]['lr'] = curr_rl
+        optimizer.param_groups[0]["lr"] = curr_rl
         optimizer.zero_grad()
 
         data = torch.tensor(np.random.uniform(0, 1, [100, 2]))
@@ -264,15 +345,10 @@ if __name__ == "__main__":
 
         optimizer.step()
         if t % (stime // 10) == 0:
-            print(
-                loss_,
-            )
+            print(loss_.detach().numpy(), curr_sigma, curr_rl)
         loss.append(loss_)
 
-    import matplotlib
-
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
 
     weights = som_layer.kernel.detach().numpy()
     plt.scatter(*weights)

@@ -1,15 +1,13 @@
 import os
-import numpy as np
-import gym
-from gym import spaces
-from .Simulator import (
-    Box2DSim as Sim,
-    TestPlotter,
-    TestPlotterOneEye,
-    VisualSensor,
-)
 from importlib import resources
+
+import gymnasium as gym
+import numpy as np
+from gymnasium import spaces
 from scipy import ndimage
+
+from .Simulator import Box2DSim as Sim
+from .Simulator import TestPlotter, TestPlotterOneEye, VisualSensor
 
 
 def softmax(x, t=0.003):
@@ -18,43 +16,48 @@ def softmax(x, t=0.003):
 
 
 def DefaultRewardFun(observation):
-    return np.sum(observation['TOUCH_SENSORS'])
+    return np.sum(observation["TOUCH_SENSORS"])
 
 
 def get_resource(package, module, filename, text=True):
-    with resources.path(f'{package}.{module}', filename) as rp:
+    with resources.path(f"{package}.{module}", filename) as rp:
         return rp.absolute()
 
 
 class Box2DSimOneArmEnv(gym.Env):
     """A single 2D arm Box2DSimwith a box-shaped object"""
 
-    metadata = {'render.modes': ['human', 'offline']}
+    metadata = {"render_modes": ["human", "offline"]}
     robot_parts_names = [
-        'Base',
-        'Arm1',
-        'Arm2',
-        'Arm3',
-        'Claw11',
-        'Claw21',
-        'Claw12',
-        'Claw22',
+        "Base",
+        "Arm1",
+        "Arm2",
+        "Arm3",
+        "Claw11",
+        "Claw21",
+        "Claw12",
+        "Claw22",
     ]
     joint_names = [
-        'Base_to_Arm1',
-        'Arm1_to_Arm2',
-        'Arm2_to_Arm3',
-        'Arm3_to_Claw11',
-        'Claw21_to_Claw22',
-        'Arm3_to_Claw21',
-        'Claw11_to_Claw12',
+        "Base_to_Arm1",
+        "Arm1_to_Arm2",
+        "Arm2_to_Arm3",
+        "Arm3_to_Claw11",
+        "Claw21_to_Claw22",
+        "Arm3_to_Claw21",
+        "Claw11_to_Claw12",
     ]
-    sensors_names = [f's{x}' for x in range(1, 41)]
+    sensors_names = [f"s{x}" for x in range(1, 41)]
 
-    def __init__(self):
+    def __init__(self, rand_obj_params=None, render_params=None):
 
         super(Box2DSimOneArmEnv, self).__init__()
 
+        self.object_damping = None
+        self.object_friction = None
+        self.object_set = "orig"
+        self.object_pos = None
+        self.touch_effort = False
         self.set_seed()
 
         self.init_worlds()
@@ -69,16 +72,14 @@ class Box2DSimOneArmEnv(gym.Env):
         # Define action and observation space
         # They must be gym.spaces objects
         # Example when using discrete actions:
-        self.action_space = spaces.Box(
-            -np.pi, np.pi, [self.num_joints], dtype=float
-        )
+        self.action_space = spaces.Box(-np.pi, np.pi, [self.num_joints], dtype=float)
 
         self.observation_space = gym.spaces.Dict(
             {
-                'JOINT_POSITIONS': gym.spaces.Box(
+                "JOINT_POSITIONS": gym.spaces.Box(
                     -np.inf, np.inf, [self.num_joint_positions], dtype=float
                 ),
-                'TOUCH_SENSORS': gym.spaces.Dict(
+                "TOUCH_SENSORS": gym.spaces.Dict(
                     {
                         obj_name: gym.spaces.Box(
                             0, np.inf, [self.num_touch_sensors], dtype=float
@@ -86,7 +87,7 @@ class Box2DSimOneArmEnv(gym.Env):
                         for obj_name in self.object_names
                     }
                 ),
-                'OBJ_POSITION': gym.spaces.Box(
+                "OBJ_POSITION": gym.spaces.Box(
                     -np.inf, np.inf, [len(self.object_names), 2], dtype=float
                 ),
             }
@@ -104,25 +105,34 @@ class Box2DSimOneArmEnv(gym.Env):
         self.set_reward_fun()
 
         self.world_id = None
+
+        self.render_params = render_params or {
+            "resolution_prop": 1,
+            "duration": 100,
+        }
+
+        self.rand_obj_params = rand_obj_params or {
+            "stretch_conditions": [1, 1.5, 2],
+            "rotation_conditions": np.pi * np.array([0, 0.25, 0.5]),
+            "pos": [4, 2],
+        }
+
+        self.renderer_figsize = np.array([3, 3]) * self.render_params["resolution_prop"]
+        self.duration = self.render_params["duration"]
+
         self.reset()
 
     def set_renderer_figsize(self, figsize):
         self.renderer_figsize = figsize
 
     def init_worlds(self):
-        self.world_files = [
-            get_resource('box2dsim', 'models', 'arm_2obj_diff.json')
-        ]
-        self.worlds = {'arm_2obj_diff': 0}
-        self.world_object_names = {0: ['Object1', 'Object2']}
-        self.object_names = self.world_object_names[
-            self.worlds['arm_2obj_diff']
-        ]
+        self.world_files = [get_resource("box2dsim", "models", "arm_2obj_diff.json")]
+        self.worlds = {"arm_2obj_diff": 0}
+        self.world_object_names = {0: ["Object1", "Object2"]}
+        self.object_names = self.world_object_names[self.worlds["arm_2obj_diff"]]
 
     def init_map(self):
-        object_map_file = get_resource(
-            'box2dsim', 'data', 'ObjectPositionsMap.npy'
-        )
+        object_map_file = get_resource("box2dsim", "data", "ObjectPositionsMap.npy")
         self.object_map = np.load(object_map_file).T
 
     def set_seed(self, seed=None):
@@ -142,9 +152,7 @@ class Box2DSimOneArmEnv(gym.Env):
         assert len(action) == self.num_joints
         action = np.hstack(action)
         # do action
-        action[:-2] = np.maximum(
-            -np.pi * 0.5, np.minimum(np.pi * 0.5, action[:-2])
-        )
+        action[:-2] = np.maximum(-np.pi * 0.5, np.minimum(np.pi * 0.5, action[:-2]))
         action[-1] = np.maximum(0, np.minimum(2 * action[-2], action[-1]))
         action[-2:] = -np.maximum(0, np.minimum(np.pi * 0.5, action[-2:]))
         action = np.hstack((action, -action[-2:]))
@@ -154,12 +162,10 @@ class Box2DSimOneArmEnv(gym.Env):
 
     def get_observation(self):
 
-        joints = np.array(
-            [self.sim.joints[name].angle for name in self.joint_names]
-        )
+        joints = np.array([self.sim.joints[name].angle for name in self.joint_names])
         sensors = np.array(
             [
-                np.sum(
+                sum(
                     [
                         self.sim.contacts(sensor_name, object_name)
                         for object_name in self.object_names
@@ -177,16 +183,26 @@ class Box2DSimOneArmEnv(gym.Env):
 
         return joints, sensors, obj_pos
 
+    def get_claw_effort(self):
+        """How far the claw joints are held open past their commanded angle by whatever blocks them"""
+        effort = 0.0
+        for name in self.joint_names[3:]:
+            joint = self.sim.joints[name]
+            effort += max(0.0, abs(joint.angle) - abs(self.sim.joint_pids[name].setpoint))
+        return effort
+
     def sim_step(self, action):
 
         self.set_action(action)
         joints, sensors, obj_pos = self.get_observation()
 
         observation = {
-            'JOINT_POSITIONS': joints,
-            'TOUCH_SENSORS': sensors,
-            'OBJ_POSITION': obj_pos,
+            "JOINT_POSITIONS": joints,
+            "TOUCH_SENSORS": sensors,
+            "OBJ_POSITION": obj_pos,
         }
+        if self.touch_effort:
+            observation["TOUCH_EFFORT"] = self.get_claw_effort()
 
         return observation
 
@@ -212,29 +228,46 @@ class Box2DSimOneArmEnv(gym.Env):
             self.world_id = self.rng.randint(0, len(self.world_files))
 
         self.world_file = self.world_files[self.world_id]
+        if self.object_set in ("l2", "tri", "mix", "mixg", "grasp3", "grasp3s", "grasp3t"):
+            swap = {"l2": {"movable.json": "plate.json", "controllable.json": "bar.json"},
+                    "grasp3": {"still.json": "grasp3_s.json", "movable.json": "grasp3_m.json", "controllable.json": "grasp3_l.json"},
+                    "grasp3s": {"still.json": "grasp3s_s.json", "movable.json": "grasp3s_m.json", "controllable.json": "grasp3s_l.json"},
+                    "grasp3t": {"still.json": "grasp3t_s.json", "movable.json": "grasp3t_m.json", "controllable.json": "grasp3t_l.json"},
+                    "tri": {"still.json": "still_tri.json", "controllable.json": "controllable_tri.json"},
+                    "mix": {"still.json": "still_mix.json", "controllable.json": "controllable_mix.json"},
+                    "mixg": {"still.json": "still_mix.json", "controllable.json": "controllable_mix_small.json"}}[self.object_set]
+            if self.world_file.name in swap:
+                self.world_file = self.world_file.with_name(swap[self.world_file.name])
 
     def randomize_objects(self, world_dict):
 
         for bodyName in self.object_names:
-            for i in range(len(world_dict['body'])):
-                if world_dict['body'][i]['name'] == bodyName:
+            for i in range(len(world_dict["body"])):
+                if world_dict["body"][i]["name"] == bodyName:
                     verts = np.vstack(
                         [
-                            world_dict['body'][i]['fixture'][0]['polygon'][
-                                'vertices'
-                            ]['x'],
-                            world_dict['body'][i]['fixture'][0]['polygon'][
-                                'vertices'
-                            ]['y'],
+                            world_dict["body"][i]["fixture"][0]["polygon"]["vertices"][
+                                "x"
+                            ],
+                            world_dict["body"][i]["fixture"][0]["polygon"]["vertices"][
+                                "y"
+                            ],
                         ]
                     )
 
-                    vmean = verts.mean()
-                    verts = (verts - vmean) * (
-                        0.8 + 0.2 * self.rng.rand()
-                    ) + 0.2 * self.rng.randn(*verts.shape)
+                    vcentroid = np.ptp(verts, -1)
+                    vcentroid = verts.min(-1) + vcentroid / 2
+                    verts -= vcentroid.reshape(-1, 1)
 
-                    rot = 0.5 * np.pi * self.rng.randn()
+                    stretch_conditions = self.rand_obj_params["stretch_conditions"]
+                    stretch = self.rng.choice(stretch_conditions)
+
+                    verts[0, :] *= stretch
+                    verts[1, :] /= stretch
+
+                    rotation_conditions = self.rand_obj_params["rotation_conditions"]
+                    rot = self.rng.choice(rotation_conditions)
+
                     verts = np.dot(
                         [
                             [np.cos(rot), -np.sin(rot)],
@@ -243,25 +276,27 @@ class Box2DSimOneArmEnv(gym.Env):
                         verts,
                     )
 
-                    world_dict['body'][i]['fixture'][0]['polygon']['rot'] = rot
-                    world_dict['body'][i]['fixture'][0]['polygon']['vertices'][
-                        'x'
-                    ] = verts[0].tolist()
-                    world_dict['body'][i]['fixture'][0]['polygon']['vertices'][
-                        'y'
-                    ] = verts[1].tolist()
+                    world_dict["body"][i]["fixture"][0]["polygon"]["rot"] = rot
+                    world_dict["body"][i]["fixture"][0]["polygon"]["vertices"]["x"] = (
+                        verts[0].tolist()
+                    )
+                    world_dict["body"][i]["fixture"][0]["polygon"]["vertices"]["y"] = (
+                        verts[1].tolist()
+                    )
 
-                    pos = [
-                        self.rng.uniform(0.25, 0.25),
-                        self.rng.uniform(2, 2),
-                    ]
-                    world_dict['body'][i]['position']['x'] += pos[1]
-                    world_dict['body'][i]['position']['y'] += pos[0]
+                    pos = self.rand_obj_params["pos"]
 
-                    color = 0.1 * self.rng.randn(3)
-                    color = color + world_dict['body'][i]['color']
-                    color = np.maximum(0, np.minimum(1, color))
-                    world_dict['body'][i]['color'] = list(color)
+                    world_dict["body"][i]["position"]["x"] += pos[1]
+                    world_dict["body"][i]["position"]["y"] += pos[0]
+
+                    if self.object_pos and bodyName in self.object_pos:
+                        world_dict["body"][i]["position"]["x"] = float(self.object_pos[bodyName][0])
+                        world_dict["body"][i]["position"]["y"] = float(self.object_pos[bodyName][1])
+
+                    # color = 0.1 * self.rng.randn(3)
+                    # color = color + world_dict["body"][i]["color"]
+                    # color = np.maximum(0, np.minimum(1, color))
+                    # world_dict["body"][i]["color"] = list(color)
                     break
 
         return world_dict
@@ -270,54 +305,54 @@ class Box2DSimOneArmEnv(gym.Env):
 
         world_dict = self.world_dict
         for bodyName in self.object_names:
-            for i in range(len(world_dict['body'])):
-                if world_dict['body'][i]['name'] == bodyName:
+            for i in range(len(world_dict["body"])):
+                if world_dict["body"][i]["name"] == bodyName:
                     verts = np.vstack(
                         [
-                            world_dict['body'][i]['fixture'][0]['polygon'][
-                                'vertices'
-                            ]['x'],
-                            world_dict['body'][i]['fixture'][0]['polygon'][
-                                'vertices'
-                            ]['y'],
+                            world_dict["body"][i]["fixture"][0]["polygon"]["vertices"][
+                                "x"
+                            ],
+                            world_dict["body"][i]["fixture"][0]["polygon"]["vertices"][
+                                "y"
+                            ],
                         ]
                     )
 
                     pos = np.hstack(
                         [
-                            world_dict['body'][i]['position']['x'],
-                            world_dict['body'][i]['position']['y'],
+                            world_dict["body"][i]["position"]["x"],
+                            world_dict["body"][i]["position"]["y"],
                         ]
                     )
 
-                    color = np.hstack(world_dict['body'][i]['color'])
-                    rot = world_dict['body'][i]['fixture'][0]['polygon']['rot']
+                    color = np.hstack(world_dict["body"][i]["color"])
+                    rot = world_dict["body"][i]["fixture"][0]["polygon"]["rot"]
                     return {
-                        'verts': verts,
-                        'pos': pos,
-                        'color': color,
-                        'rot': rot,
+                        "verts": verts,
+                        "pos": pos,
+                        "color": color,
+                        "rot": rot,
                     }
 
     def set_objects_params_rot(self, params):
-        rot = params['rot'][0]
-        rot_min = params['rot_min']
-        rot_max = params['rot_max']
-        color = params['color']
+        rot = params["rot"][0]
+        rot_min = params["rot_min"]
+        rot_max = params["rot_max"]
+        color = params["color"]
         world_dict = self.world_dict
 
         for bodyName in self.object_names:
-            for i in range(len(world_dict['body'])):
-                if world_dict['body'][i]['name'] == bodyName:
+            for i in range(len(world_dict["body"])):
+                if world_dict["body"][i]["name"] == bodyName:
 
                     verts = np.vstack(
                         [
-                            world_dict['body'][i]['fixture'][0]['polygon'][
-                                'vertices'
-                            ]['x'],
-                            world_dict['body'][i]['fixture'][0]['polygon'][
-                                'vertices'
-                            ]['y'],
+                            world_dict["body"][i]["fixture"][0]["polygon"]["vertices"][
+                                "x"
+                            ],
+                            world_dict["body"][i]["fixture"][0]["polygon"]["vertices"][
+                                "y"
+                            ],
                         ]
                     )
 
@@ -335,57 +370,55 @@ class Box2DSimOneArmEnv(gym.Env):
                         verts,
                     )
 
-                    world_dict['body'][i]['fixture'][0]['polygon']['rot'] = rot
-                    world_dict['body'][i]['fixture'][0]['polygon']['vertices'][
-                        'x'
-                    ] = verts[0].tolist()
-                    world_dict['body'][i]['fixture'][0]['polygon']['vertices'][
-                        'y'
-                    ] = verts[1].tolist()
+                    world_dict["body"][i]["fixture"][0]["polygon"]["rot"] = rot
+                    world_dict["body"][i]["fixture"][0]["polygon"]["vertices"]["x"] = (
+                        verts[0].tolist()
+                    )
+                    world_dict["body"][i]["fixture"][0]["polygon"]["vertices"]["y"] = (
+                        verts[1].tolist()
+                    )
 
                     pos = [
                         self.rng.uniform(0.25, 0.25),
                         self.rng.uniform(2, 2),
                     ]
-                    world_dict['body'][i]['position']['x'] += pos[1]
-                    world_dict['body'][i]['position']['y'] += pos[0]
+                    world_dict["body"][i]["position"]["x"] += pos[1]
+                    world_dict["body"][i]["position"]["y"] += pos[0]
 
                     color = np.maximum(0, np.minimum(1, color))
-                    world_dict['body'][i]['color'] = list(color)
-                    world_dict['body'][i]['color'] = list(color)
-
-    def prepare_world(self, world_id=None, world_dict=None):
-        if world_id is not None:
-            self.world_id = world_id
-
-        self.choose_worldfile(world_id)
-        self.object_names = self.world_object_names[self.world_id]
-
-        if world_dict is None:
-            world_dict = Sim.loadWorldJson(self.world_file)
-            world_dict = self.randomize_objects(world_dict)
-
-        return world_dict
+                    world_dict["body"][i]["color"] = list(color)
+                    world_dict["body"][i]["color"] = list(color)
 
     def set_objects_params(self, params):
 
-        verts = params['verts']
-        color = params['color']
+        verts = params["verts"]
+        color = params["color"]
+        pos = params["pos"]
+        rot = params["rot"]
         world_dict = self.world_dict
 
         for bodyName in self.object_names:
-            for i in range(len(world_dict['body'])):
-                if world_dict['body'][i]['name'] == bodyName:
-                    world_dict['body'][i]['fixture'][0]['polygon']['vertices'][
-                        'x'
-                    ] = list(verts[0])
-                    world_dict['body'][i]['fixture'][0]['polygon']['vertices'][
-                        'y'
-                    ] = list(verts[1])
+            for i in range(len(world_dict["body"])):
+                if world_dict["body"][i]["name"] == bodyName:
+                    world_dict["body"][i]["fixture"][0]["polygon"]["vertices"]["x"] = (
+                        list(verts[0])
+                    )
+                    world_dict["body"][i]["fixture"][0]["polygon"]["vertices"]["y"] = (
+                        list(verts[1])
+                    )
 
-                    world_dict['body'][i]['color'] = list(color)
+                    world_dict["body"][i]["position"]["x"] = pos[0]
+                    world_dict["body"][i]["position"]["y"] = pos[1]
 
-    def prepare_world(self, world_id=None, world_dict=None):
+                    world_dict["body"][i]["color"] = list(color)
+                    world_dict["body"][i]["rot"] = rot
+                    return
+
+    def prepare_world(
+        self,
+        world_id=None,
+        world_dict=None,
+    ):
         if world_id is not None:
             self.world_id = world_id
 
@@ -395,8 +428,20 @@ class Box2DSimOneArmEnv(gym.Env):
         if world_dict is None:
             world_dict = Sim.loadWorldJson(self.world_file)
             world_dict = self.randomize_objects(world_dict)
+            self.set_object_surface(world_dict)
 
         return world_dict
+
+    def set_object_surface(self, world_dict):
+        for body in world_dict["body"]:
+            if body["name"] not in ("movable", "controllable"):
+                continue
+            if self.object_damping is not None:
+                body["linearDamping"] = self.object_damping
+                body["angularDamping"] = self.object_damping
+            if self.object_friction is not None:
+                for fixture in body["fixture"]:
+                    fixture["friction"] = self.object_friction
 
     def set_world(self, world_id=None, world_dict=None):
 
@@ -418,19 +463,22 @@ class Box2DSimOneArmEnv(gym.Env):
     def render_init(self, mode):
         if self.renderer is not None:
             self.renderer.close()
-        if mode == 'human':
+        if mode == "human":
             self.renderer = self.rendererType(
                 self,
                 xlim=self.taskspace_xlim,
                 ylim=self.taskspace_ylim,
+                offline=False,
+                speed=self.duration,
                 figsize=self.renderer_figsize,
             )
-        elif mode == 'offline':
+        elif mode == "offline":
             self.renderer = self.rendererType(
                 self,
                 xlim=self.taskspace_xlim,
                 ylim=self.taskspace_ylim,
                 offline=True,
+                speed=self.duration,
                 figsize=self.renderer_figsize,
             )
         else:
@@ -440,17 +488,13 @@ class Box2DSimOneArmEnv(gym.Env):
         if (
             mode is None
             or (
-                mode == 'offline'
-                and (self.renderer is None or not self.renderer.offline)
+                mode == "offline" and (self.renderer is None or not self.renderer.offline)
             )
-            or (
-                mode == 'human'
-                and (self.renderer is None or self.renderer.offline)
-            )
+            or (mode == "human" and (self.renderer is None or self.renderer.offline))
         ):
             self.render_init(mode)
 
-    def render(self, mode='human'):
+    def render(self, mode="human"):
         self.render_check(mode)
         if self.renderer is not None:
             self.renderer.step()
@@ -465,6 +509,7 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
         self.fovea_width = 4
         self.fovea_height = 4
         self.fovea_pixel_side = 10
+        self.fovea_binary = False
 
         self.action_steps = 5
 
@@ -476,36 +521,34 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
     def init_worlds(self):
 
         self.world_files = [
-            get_resource('box2dsim', 'models', 'unreachable.json'),
-            get_resource('box2dsim', 'models', 'still.json'),
-            get_resource('box2dsim', 'models', 'movable.json'),
-            get_resource('box2dsim', 'models', 'controllable.json'),
-            get_resource('box2dsim', 'models', 'noobject.json'),
+            get_resource("box2dsim", "models", "unreachable.json"),
+            get_resource("box2dsim", "models", "still.json"),
+            get_resource("box2dsim", "models", "movable.json"),
+            get_resource("box2dsim", "models", "controllable.json"),
+            get_resource("box2dsim", "models", "noobject.json"),
         ]
 
         self.worlds = {
-            'unreachable': 0,
-            'still': 1,
-            'movable': 2,
-            'controllable': 3,
-            'noobject': 4,
+            "unreachable": 0,
+            "still": 1,
+            "movable": 2,
+            "controllable": 3,
+            "noobject": 4,
         }
 
         self.world_object_names = {
-            0: ['unreachable'],
-            1: ['still'],
-            2: ['movable'],
-            3: ['controllable'],
+            0: ["unreachable"],
+            1: ["still"],
+            2: ["movable"],
+            3: ["controllable"],
             4: [],
         }
 
-        self.object_names = self.world_object_names[self.worlds['unreachable']]
+        self.object_names = self.world_object_names[self.worlds["unreachable"]]
 
     def reset(self, *args, **kargs):
         self.t = 0
-        observation = super(Box2DSimOneArmOneEyeEnv, self).reset(
-            *args, **kargs
-        )
+        observation = super(Box2DSimOneArmOneEyeEnv, self).reset(*args, **kargs)
         self.set_taskspace(self.taskspace_xlim, self.taskspace_ylim)
         return observation
 
@@ -540,29 +583,27 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
             self.sim,
             shape=(self.fovea_pixel_side, self.fovea_pixel_side),
             rng=(self.fovea_width, self.fovea_height),
+            binary=self.fovea_binary,
+            bodies=self.object_names,
         )
 
         self.observation_space = gym.spaces.Dict(
             {
-                'JOINT_POSITIONS': gym.spaces.Box(
+                "JOINT_POSITIONS": gym.spaces.Box(
                     -np.inf, np.inf, [self.num_joint_positions], dtype=float
                 ),
-                'TOUCH_SENSORS': gym.spaces.Box(
+                "TOUCH_SENSORS": gym.spaces.Box(
                     0, np.inf, [self.num_touch_sensors], dtype=float
                 ),
-                'VISUAL_SALIENCY': gym.spaces.Box(
+                "VISUAL_SALIENCY": gym.spaces.Box(
                     0, np.inf, self.bground.shape, dtype=float
                 ),
-                'SALIENCY_POS': gym.spaces.Box(
-                    -np.inf, np.inf, [2], dtype=float
+                "SALIENCY_POS": gym.spaces.Box(-np.inf, np.inf, [2], dtype=float),
+                "EYE_POS": gym.spaces.Box(-np.inf, np.inf, [2], dtype=float),
+                "VISUAL_SENSORS": gym.spaces.Box(
+                    0, np.inf, self.fovea.shape + [self.fovea.channels], dtype=float
                 ),
-                'EYE_POS': gym.spaces.Box(-np.inf, np.inf, [2], dtype=float),
-                'VISUAL_SENSORS': gym.spaces.Box(
-                    0, np.inf, self.fovea.shape + [3], dtype=float
-                ),
-                'OBJ_POSITION': gym.spaces.Box(
-                    -np.inf, np.inf, [2], dtype=float
-                ),
+                "OBJ_POSITION": gym.spaces.Box(-np.inf, np.inf, [2], dtype=float),
             }
         )
 
@@ -589,14 +630,16 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
             self.visual = self.fovea.step(self.eye_pos)
 
         observation = {
-            'JOINT_POSITIONS': joints,
-            'TOUCH_SENSORS': sensors,
-            'VISUAL_SALIENCY': self.saliency,
-            'SALIENCY_POS': self.saliency_pos,
-            'EYE_POS': self.eye_pos,
-            'VISUAL_SENSORS': self.visual,
-            'OBJ_POSITION': obj_pos,
+            "JOINT_POSITIONS": joints,
+            "TOUCH_SENSORS": sensors,
+            "VISUAL_SALIENCY": self.saliency,
+            "SALIENCY_POS": self.saliency_pos,
+            "EYE_POS": self.eye_pos,
+            "VISUAL_SENSORS": self.visual,
+            "OBJ_POSITION": obj_pos,
         }
+        if self.touch_effort:
+            observation["TOUCH_EFFORT"] = self.get_claw_effort()
 
         self.t += 1
 
@@ -608,9 +651,7 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
         sample = self.rng.uniform(0, 1)
         idx = np.argmax(np.diff(csal > sample))
 
-        idcs = np.array(
-            [idx % self.bground_pixel_side, idx // self.bground_pixel_side]
-        )
+        idcs = np.array([idx % self.bground_pixel_side, idx // self.bground_pixel_side])
 
         idcs = idcs + [1.5, 1.5]
 
@@ -624,9 +665,7 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
     def max_visual(self, saliency):
         idx = softmax(saliency[::-1].ravel()).argmax()
 
-        idcs = np.array(
-            [idx % self.bground_pixel_side, idx // self.bground_pixel_side]
-        )
+        idcs = np.array([idx % self.bground_pixel_side, idx // self.bground_pixel_side])
 
         idcs = idcs / self.bground_pixel_side
         pos = idcs * [self.bground_height, self.bground_width] + [
@@ -658,15 +697,14 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
         self.flts.append(np.outer([0, 1, 0], ones))
         self.flts.append(np.outer([0, 0, 1], ones))
 
-        self.flts = np.array(
-            [(flt - np.mean(flt)) / flt.sum() for flt in self.flts]
-        )
+        self.flts = np.array([(flt - np.mean(flt)) / flt.sum() for flt in self.flts])
+        self.flts_sum = self.flts.sum(axis=0)
 
     def handPosInSpace(self):
         hand_pos = np.array(
             [
                 self.sim.bodies[name].worldCenter
-                for name in ['Claw11', 'Claw12', 'Claw21', 'Claw22']
+                for name in ["Claw11", "Claw12", "Claw21", "Claw22"]
             ]
         ).mean(0)
         return hand_pos
@@ -683,31 +721,24 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
     def filter(self, img):
 
         arm = np.exp(
-            -0.5
-            * (0.1**-2)
-            * np.linalg.norm(img - [0.7, 0.7, 0.7], axis=-1) ** 2
+            -0.5 * (0.1**-2) * np.linalg.norm(img - [0.7, 0.7, 0.7], axis=-1) ** 2
         )
         img[arm > 0.9] = [1, 1, 1]
         arm = np.exp(
-            -0.5
-            * (0.3**-2)
-            * np.linalg.norm(img - [0.4, 0.4, 0.4], axis=-1) ** 2
+            -0.5 * (0.3**-2) * np.linalg.norm(img - [0.4, 0.4, 0.4], axis=-1) ** 2
         )
         img[arm > 0.3] = [1, 1, 1]
         arm = np.exp(
-            -0.5
-            * (0.3**-2)
-            * np.linalg.norm(img - [0.1, 0.1, 0.1], axis=-1) ** 2
+            -0.5 * (0.3**-2) * np.linalg.norm(img - [0.1, 0.1, 0.1], axis=-1) ** 2
         )
         img[arm > 0.3] = [1, 1, 1]
         img = 1 - np.mean(img, axis=2)
-        sal = np.maximum(
-            0, np.sum([ndimage.convolve(img, flt) for flt in self.flts], 0)
-        )
+        sal = np.maximum(0, ndimage.convolve(img, self.flts_sum))
 
         if self.hand_pos_sal:
 
-            hand_pos = self.handPos()
+            _ = self.handPos()
 
-        sal = sal / sal.sum()
+        if sal.sum() > 1e-10:
+            sal = sal / sal.sum()
         return sal

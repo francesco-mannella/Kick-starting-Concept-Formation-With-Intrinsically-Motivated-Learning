@@ -1,5 +1,0 @@
-gym
-box2d_py
-numpy
-matplotlib
-scikit-image

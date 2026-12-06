@@ -1,0 +1,38 @@
+>>> user
+
+Analize the project given the included files. Describe the role of run,sh. Eventually suggest a better name for it
+
+>>> include
+
+
+./SMEnv.py
+./grid_search.py
+./wplot.py
+./mkvideo.py
+./query.ia
+./run_policy_map.py
+./Actuator.py
+./SMGraphs.py
+./run_eval_and_posts.sh
+./data.tar.gz
+./run_postures.py
+./SMAgent.py
+./GripMapping.py
+./single_demo.py
+./plot_match_values.py
+./SMPredict.py
+./run_simulations.sh
+./stm.py
+./tplot.py
+./extract_data.sh
+./SMMain.py
+./plot_gripmapping.py
+./SMController.py
+./parameter_manager.py
+./extract_goal_frame.py
+./params.py
+./plot_postures.py
+./run_evaluation.py
+./GripAgent.py
+./storage.py
+./run.sh

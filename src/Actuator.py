@@ -1,37 +1,12 @@
+from pathlib import Path
+
 import numpy as np
-import params
-from esn import ESN
 
 
 def grid(side):
     x = np.arange(side)
     Z = np.stack(np.meshgrid(x, x)).reshape(2, -1).T
     return Z
-
-
-class Radial:
-
-    def __init__(self, m):
-        inp, out = m.shape
-        self.l = int(np.sqrt(out))
-        self.s = self.l/5
-        self.Z = grid(self.l)
-
-    def gauss(self, m, s):
-        d = np.linalg.norm(self.Z - m, axis=1)
-        return np.exp(-0.5*(s**-2)*d**2)
-
-    def normalize(self, x):
-        return x/((self.s**2)*2*np.pi)
-
-    def normal(self, x):
-        return self.normalize(self.gauss(x, self.s))
-
-    def __call__(self, x, s=None):
-        self.s = s if s is not None else self.s
-        mx = np.argmax(x)
-        m =  [mx//self.l, mx%self.l]
-        return self.normal(m)
 
 
 class Actuator:
@@ -46,7 +21,6 @@ class Actuator:
         self.params = np.zeros((self.num_hidden, self.num_outputs))
         if actuator_weights is not None:
             self.params = actuator_weights
-        self.radial = Radial(self.map)
 
         if "rng" in kargs:
             self.rng = kargs["rng"]
@@ -54,35 +28,90 @@ class Actuator:
             self.rng = np.random.RandomState()
 
         self.hidden_func = lambda x: x
-        if self.use_esn:
-            self.echo = ESN(N=num_hidden,
-                    stime=params.stime,
-                    dt=1.0,
-                    tau=params.esn_tau,
-                    alpha=params.esn_alpha,
-                    epsilon=params.esn_epsilon,
-                    rng=self.rng)
-            self.hidden_func = self.echo.step
+
+        self.encoding = kargs.get("encoding", "linear")
+        self.input_norm = kargs.get("input_norm", "none")
+        self.output = kargs.get("output", "clip")
+        self.input_blocks = kargs.get("input_blocks", (40, 5, 2))
+        sides = kargs.get("block_sides")
+        if sides:
+            self.block_sizes = [s * s for s in sides]
+            assert len(sides) == len(self.input_blocks) and sum(self.block_sizes) == self.num_hidden
+        else:
+            self.block_sizes = [self.num_hidden // len(self.input_blocks)] * len(self.input_blocks)
+        self.block_offsets = np.concatenate([[0], np.cumsum(self.block_sizes)])
+        self.block_units = self.block_sizes[0]
+        self.gain = None
+        self.last_activity = None
+        if self.input_norm == "block_rms":
+            stats = np.load(
+                (Path(__file__).parent / kargs["norm_name"]).with_suffix(".npz")
+            )
+            self.input_mean = stats["mean"]
+            self.input_scale = stats["scale"]
+            self.gain = np.repeat(stats[f"gain_{self.encoding}"], self.block_sizes)
+            self.rbf_sigma = stats["rbf_sigma"]
+            self.gain[: self.block_units] *= kargs.get("touch_gain", 1.0)
+        self.basis = None
+        self.num_policy = self.num_hidden
+        if kargs.get("basis_name"):
+            stats = np.load((Path(__file__).parent / kargs["basis_name"]).with_suffix(".npz"))
+            self.basis, self.basis_scale = stats["basis"], stats["scale"]
+            self.num_policy = self.basis.shape[1]
+            self.params = np.zeros((self.num_policy, self.num_outputs))
+        if self.encoding in ("wta_block", "rbf_block"):
+            self.bumps = []
+            for units in self.block_sizes:
+                side = int(round(np.sqrt(units)))
+                coords = grid(side)
+                sq = ((coords[:, None, :] - coords[None, :, :]) ** 2).sum(-1)
+                self.bumps.append(np.exp(-0.5 * sq / (side / 5) ** 2))
+
+    def block_distances(self, state):
+        start = 0
+        for b, size in enumerate(self.input_blocks):
+            units = slice(self.block_offsets[b], self.block_offsets[b + 1])
+            prototypes = self.map[start : start + size, units]
+            yield b, units, ((prototypes - state[start : start + size, None]) ** 2).sum(0)
+            start += size
+
+    def wta_hidden(self, state):
+        hidden = np.zeros(self.num_hidden)
+        for b, units, dist in self.block_distances(state):
+            hidden[units] = self.bumps[b][np.argmin(dist)]
+        return hidden
+
+    def rbf_hidden(self, state):
+        hidden = np.zeros(self.num_hidden)
+        for b, units, dist in self.block_distances(state):
+            act = np.exp(-0.5 * dist / self.rbf_sigma[b] ** 2)
+            hidden[units] = act / (act.sum() + 1e-12)
+        return hidden
+
+    def hidden(self, state):
+        if self.input_norm == "block_rms":
+            state = (state - self.input_mean) / self.input_scale
+        if self.encoding == "wta_block":
+            hidden = self.wta_hidden(state)
+        elif self.encoding == "rbf_block":
+            hidden = self.rbf_hidden(state)
+        else:
+            hidden = np.dot(state, self.map)
+        self.last_activity = hidden.copy()
+        if self.gain is not None:
+            hidden = hidden * self.gain
+        if self.basis is not None:
+            hidden = hidden @ self.basis / self.basis_scale
+        return hidden
 
     def step(self, state):
-        mapped_inp = np.dot(state, self.map) 
-        hidden = self.hidden_func(self.radial(mapped_inp))
-        out = np.dot(hidden, self.params)
-        out = np.maximum(-1, np.minimum(1, out))
+        mapped_inp = self.hidden(state)
+        out = np.dot(mapped_inp, self.params)
+        if self.output == "tanh":
+            return np.tanh(out)
+        out = np.clip(out, -1, 1)
         return out
 
     def reset(self):
         if self.use_esn:
             self.echo.reset()
-
-    def interpolate(self, pos):
-        if self.grid is None:
-            self.grid = grid(self.self_hidden)
-        ppos = self.grid[int(pos*(self.num_hidden-1))] 
-
-        smooth = self.radial.normal(ppos)
-        smooth = smooth/smooth.sum()
-        inp = np.dot(self.map, smooth)
-        return inp
-
-
