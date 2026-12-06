@@ -77,6 +77,11 @@ def window_d(tr):
     return np.stack([tr[tr.episode_id == e][["d1", "d2", "d3", "d4", "d5"]].values[:WINDOW] for e in ids])
 
 
+def window_node(tr, grid=10):
+    ids = sorted(tr.episode_id.unique())
+    return np.stack([np.round(tr[tr.episode_id == e][["prototype_x", "prototype_y"]].values[:WINDOW]).astype(int) @ [grid, 1] for e in ids])
+
+
 def perturbed_cti(main, controller, epoch, kinds, draws, rng, n_perm=200):
     """CTI of each counterfactual policy kind against the intact policy on the 180 perturbed episodes; evaluation only, main is restored."""
     from early_measures import build_weights, evaluate_matched, node_groups
@@ -140,7 +145,7 @@ def export_run(root, run, seed, epoch, out, tag, policy="intact", overrides=None
     d = window_d(tr)
     ft = first_touch(tr, ds, main.params.obj_set)
     Path(out, "data").mkdir(parents=True, exist_ok=True)
-    np.savez(Path(out, "data", f"{tag}_{seed}.npz"), d=d, ctx=ds.context.values, rot0=ds.rot0.values, rot=ds.rotation.values, stretch=ds.stretch.values,
+    np.savez(Path(out, "data", f"{tag}_{seed}.npz"), d=d, node=window_node(tr), ctx=ds.context.values, rot0=ds.rot0.values, rot=ds.rotation.values, stretch=ds.stretch.values,
              **{f"ft_{k}": v for k, v in ft.items()})
     sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=Path(__file__).parent).stdout.strip()
     Path(out, "data", f"{tag}_{seed}.json").write_text(json.dumps(dict(tag=tag, seed=seed, run=name, root=str(root), epoch=epoch, code=sha, per_cell=PER_CELL, sd_rot_deg=SD_ROT_DEG, sd_stretch=SD_STRETCH, perturb_seed=PERTURB_SEED, policy=policy, overrides=overrides or {})))

@@ -182,6 +182,7 @@ const state = {
   pick: new Set(), pickerOpen: false, pickerFilter: "", pickerScroll: 0,
 };
 const FIELDS = ["name", "group", "project", "status", "entity", "id"];
+const DEFAULT_PICK = ["episode_success_rate", "mean_comp", "mean_lr", "mean_sigma", "touch_freq"];
 
 function store(key, value) { try { localStorage.setItem("lw_" + key, JSON.stringify(value)); } catch (e) {} }
 function load(key, fallback) {
@@ -482,7 +483,7 @@ function chartGroups() {
 
 function setPick(titles) {
   state.pick = new Set(titles);
-  store("pick", [...state.pick]);
+  store("pick_v2", [...state.pick]);
   state.limit = 24;
   renderCharts();
 }
@@ -965,7 +966,7 @@ async function main() {
   state.selected = new Set(load("selected", []));
   state.smooth = load("smooth", 0.6);
   state.pair = load("pair", true);
-  state.pick = new Set(load("pick", []));
+  state.pick = new Set(load("pick_v2", DEFAULT_PICK));
   state.pickerOpen = load("pickerOpen", false);
   applyTheme(load("theme", null));
   $("#tabs").addEventListener("click", (e) => {

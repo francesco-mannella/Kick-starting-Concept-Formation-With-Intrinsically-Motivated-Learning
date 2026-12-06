@@ -2,10 +2,11 @@ import glob
 import os
 
 import numpy as np
+import torch
 
 from params import Parameters
 from SMPredict import SMPredictKDE
-from stm import SMSTM
+from stm import SMSTM, radial2d
 
 
 def softmax(x, lmb=1):
@@ -146,6 +147,15 @@ class SMController:
         policies = self.getPoliciesFromRepresentations(representations)
         return policies, representations
 
+    def readout_policies(self, points):
+        radials = radial2d(
+            torch.tensor(points, dtype=torch.float),
+            self.params.policy_readout_sigma,
+            self.stm_a.output_size,
+        )
+        radials = radials / radials.sum(dim=1, keepdim=True)
+        return (radials @ self.stm_a.kernel.detach().T).cpu().numpy()
+
     def add_noise_to_vector_maintaining_norm(self, vector, noise_level=0.1):
         noise = self.rng.randn(*vector.shape)
 
@@ -221,6 +231,9 @@ class SMController:
 
         # Modulating policy exploration noise according to local competence
         comp_dict = self.get_global_local_competence(goal_competence)
+
+        if getattr(self.params, "policy_readout_sigma", 0) > 0 and len(policies) > 0:
+            policies = self.readout_policies(points)
 
         noise_sigma = (
             self.base_policy_noise

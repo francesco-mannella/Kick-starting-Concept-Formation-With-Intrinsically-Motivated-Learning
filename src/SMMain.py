@@ -87,6 +87,19 @@ class SensoryMotorCircle:
         return state
 
 
+def lr_bump(inc, p):
+    """Learning rate as a skewed bump over competence c = 1 - sqrt(inc): Gaussian rise from lr_peak_start to 1 at lr_peak_c, Cauchy-like tail down to 0 at c = 1."""
+    if getattr(p, "lr_log_a", 0):
+        x = np.log(p.base_internal_sigma + (p.internal_sigma - p.base_internal_sigma) * np.clip(inc, 0, 1))
+        return p.base_lr + (p.max_lr - p.base_lr) * np.exp(-p.lr_log_a * x**2 - p.lr_log_b * x**3)
+    c = 1 - np.sqrt(np.clip(inc, 0, 1))
+    cp, k = p.lr_peak_c, p.lr_peak_tail
+    wl = cp / np.sqrt(-2 * np.log(p.lr_peak_start))
+    r = lambda x: 1 / (1 + ((x - cp) / k) ** 2)
+    f = np.where(c <= cp, np.exp(-((c - cp) ** 2) / (2 * wl**2)), (r(c) - r(1)) / (1 - r(1)))
+    return p.base_lr + (p.max_lr - p.base_lr) * f
+
+
 def softmax(x, t=0.01):
     e = np.exp(x / t)
     return e / (e.sum() + 1e-100)
@@ -521,6 +534,30 @@ class Main:
             load=self.params.load_weights,
             shuffle=self.params.shuffle_weights,
         )
+
+    def train_obj_params(self, params_ind, epoch, episode):
+        base = self.obj_params_space[params_ind[episode]]
+        sr, ss = getattr(self.params, "obj_rot_noise_deg", 0), getattr(self.params, "obj_stretch_noise", 0)
+        if not (sr or ss):
+            return base
+        rs = np.random.RandomState([int(self.seed), int(epoch), int(episode), 13])
+        return {
+            **base,
+            "rotation_conditions": [base["rotation_conditions"][0] + rs.randn() * np.radians(sr)],
+            "stretch_conditions": [base["stretch_conditions"][0] * (1 + rs.randn() * ss)],
+        }
+
+    def batch_conditions(self, epoch):
+        """Contexts and object-parameter indices of the training batch of an epoch: all cells mixed, or one cell per block of context_block_epochs epochs."""
+        n, block = self.params.batch_size, getattr(self.params, "context_block_epochs", 0)
+        if not block:
+            gen = cycle(chain.from_iterable(repeat(x, 3) for x in range(len(self.obj_params_space))))
+            return (np.arange(n) % 3) + 1, np.array([next(gen) for _ in range(n)])
+        rs = np.random.RandomState([int(self.seed), 7])
+        cells = [rs.randint(9)]
+        for _ in range(epoch // block):
+            cells.append((cells[-1] + 1 + rs.randint(8)) % 9)
+        return np.full(n, cells[-1] // 3 + 1), np.full(n, cells[-1] % 3)
 
     def get_episode_config(self, episode_index):
         """
@@ -1499,11 +1536,6 @@ class Main:
         logs = self.logs
         epoch = self.epoch
         epoch_start = time.perf_counter()
-        contexts = (np.arange(self.params.batch_size) % 3) + 1
-        gen = cycle(
-            chain.from_iterable(repeat(x, 3) for x in range(len(self.obj_params_space)))
-        )
-        params_ind = np.array([next(gen) for _ in range(self.params.batch_size)])
 
         self.initialize_model_data(self.controller)
 
@@ -1528,6 +1560,10 @@ class Main:
 
             print(f"{epoch:6d}", end=" ", flush=True)
 
+            contexts, params_ind = self.batch_conditions(epoch)
+            if getattr(self.params, "context_block_epochs", 0) and epoch % self.params.context_block_epochs == 0:
+                print(f"[block cell size {contexts[0]} rot {params_ind[0]}]", end=" ", flush=True)
+
             # ----- prepare episodes
             for episode in range(self.params.batch_size):
                 # Each environment in each epoch should have a different seed
@@ -1535,7 +1571,7 @@ class Main:
                     self.seed + episode + epoch,
                     self.params,
                     self.params.action_steps,
-                    rand_obj_params=self.obj_params_space[params_ind[episode]],
+                    rand_obj_params=self.train_obj_params(params_ind, epoch, episode),
                 )
 
                 states[episode] = env.reset(contexts[episode])
@@ -1643,12 +1679,14 @@ class Main:
                 self.params.max_lr,
                 local_incompetences,
             )
+            if getattr(self.params, "lr_peak_c", 0) or getattr(self.params, "lr_log_a", 0):
+                local_lr = lr_bump(local_incompetences, self.params)
 
             self.controller.updateParams(
                 self.controller.curr_sigma, self.controller.curr_lr
             )
 
-            print(f"sigma: {local_sigma.mean()} {self.params.internal_sigma}")
+            print(f"sigma: {local_sigma.mean()} {self.params.internal_sigma} lr: {local_lr.mean()}")
 
             # ---- end of an epoch: controller update
             (update_items, update_episodes, curr_loss, mean_modulation) = (
@@ -1834,11 +1872,6 @@ class Main:
         logs = self.logs
         epoch = self.epoch
         epoch_start = time.perf_counter()
-        contexts = (np.arange(self.params.batch_size) % 3) + 1
-        gen = cycle(
-            chain.from_iterable(repeat(x, 3) for x in range(len(self.obj_params_space)))
-        )
-        params_ind = np.array([next(gen) for _ in range(self.params.batch_size)])
 
         if not hasattr(self, "controller_par"):
             self.controller_par = self._build_parasite_controller()
@@ -1874,6 +1907,10 @@ class Main:
 
             print(f"{epoch:6d}", end=" ", flush=True)
 
+            contexts, params_ind = self.batch_conditions(epoch)
+            if getattr(self.params, "context_block_epochs", 0) and epoch % self.params.context_block_epochs == 0:
+                print(f"[block cell size {contexts[0]} rot {params_ind[0]}]", end=" ", flush=True)
+
             # ----- prepare episodes
             for episode in range(self.params.batch_size):
                 # Each environment in each epoch should have a different seed
@@ -1882,7 +1919,7 @@ class Main:
                     self.params,
                     self.params.action_steps,
                     store_observations=True,
-                    rand_obj_params=self.obj_params_space[params_ind[episode]],
+                    rand_obj_params=self.train_obj_params(params_ind, epoch, episode),
                 )
                 # env.b2d_env.prepare_world(contexts[episode])
                 states[episode] = env.reset(contexts[episode])
@@ -1918,7 +1955,7 @@ class Main:
                     self.seed + episode + epoch,
                     self.params,
                     envs[episode].stored_observations,
-                    rand_obj_params=self.obj_params_space[params_ind[episode]],
+                    rand_obj_params=self.train_obj_params(params_ind, epoch, episode),
                 )
                 states_par[episode] = env.reset()
                 envs_par[episode] = env
@@ -2070,6 +2107,8 @@ class Main:
                 self.params.max_lr,
                 local_incompetences,
             )
+            if getattr(self.params, "lr_peak_c", 0) or getattr(self.params, "lr_log_a", 0):
+                local_lr = lr_bump(local_incompetences, self.params)
             self.controller.updateParams(
                 self.controller.curr_sigma, self.controller.curr_lr
             )
@@ -2084,11 +2123,13 @@ class Main:
                 self.params.max_lr,
                 local_incompetences_par,
             )
+            if getattr(self.params, "lr_peak_c", 0) or getattr(self.params, "lr_log_a", 0):
+                local_lr_par = lr_bump(local_incompetences_par, self.params)
             self.controller_par.updateParams(
                 self.controller_par.curr_sigma, self.controller_par.curr_lr
             )
 
-            print(f"sigma: {local_sigma.mean()}")
+            print(f"sigma: {local_sigma.mean()} lr: {local_lr.mean()} lr_par: {local_lr_par.mean()}")
 
             # ---- end of an epoch: controller update
             (update_items, update_episodes, curr_loss, mean_modulation) = (
