@@ -1,0 +1,101 @@
+---
+name: yoked-control
+description: Run a complete yoked-control sweep (active agent with its yoked agent, then former-yoked; formerly "parasite/active/former") with all post-analyses, artifact updates and Figs 5-9. Use when asked for a yoked-control or parasite sweep.
+argument-hint: [id] [KEY=VALUE options] [seeds] [epochs] [machine]
+---
+
+Request: $ARGUMENTS
+
+"Yoked" is the name for what the code calls `parasite` (run folders, flags and metric keys keep `parasite`).
+
+## Settings
+
+Take these from the request. Ask only for the condition options if none are given.
+
+| setting | default |
+|---|---|
+| condition options (`-o KEY=VALUE`) | none: must be given, or confirmed as the params.py defaults |
+| `ID` (JavaScript identifier), `NAME`, `DESC` | derived from the condition |
+| `SEEDS` (a range) | `100-109` |
+| `EPOCHS` (both stages) | `1500` |
+| former start | end of the yoked training: checkpoint `EPOCHS-1` |
+| machine | local |
+
+`cti_measures=True` is always added. String values need quotes: `-o 'obj_set="grasp3t"'`.
+
+From `src/`:
+
+    export PYTHONPATH=$PWD:$PWD/../tools/box2dsim
+    ROOT=experiments/yoked/$ID
+    LAST=$((EPOCHS-1))
+    COMMON="--root $ROOT --out $ROOT/analysis --seeds $SEEDS --epoch $LAST --id $ID --parallel 2"
+
+Each evaluation process takes about 4 GB: raise `--parallel` only if the machine has the memory. Map/flexibility takes about 16 minutes per pair of seeds.
+
+On a remote machine use the SSH rule of CLAUDE.md and only folders the user allowed there; copy the analysis outputs back before publishing.
+
+Training takes hours: run it in the background; progress is in `$ROOT/progress.txt`.
+
+## 1. Active stage (with the yoked agent)
+
+    python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --stages parasite -o cti_measures=True <options>
+
+Stop and report if any seed fails. Then run all of the following.
+
+Counterfactuals:
+
+    for p in intact:$ID constant_mean:${ID}_const swap:${ID}_swap shuffle_within_context:${ID}_within shuffle_all_used:${ID}_shufall; do
+      python size_effect.py export --root $ROOT --run 'parasite_{seed:03d}' --seeds $SEEDS --epoch $LAST --out $ROOT/analysis/size_effect --policy ${p%:*} --tag ${p#*:}
+    done
+    python size_effect.py analyze --out $ROOT/analysis/size_effect
+    python size_effect.py summary --out $ROOT/analysis/size_effect
+
+Policy demos, policy maps, tip kinematics, map/flexibility:
+
+    python policy_demos.py --sweep $ROOT --work $ROOT/analysis/demos_work --out $ROOT/analysis/demos --seeds $SEEDS --epoch $LAST --parallel 2
+    # fails with "no attribute 'episode'" when no segment qualifies as a demo: record it as a note and continue
+    for s in $(seq ${SEEDS%-*} ${SEEDS#*-}); do
+      n=$(printf parasite_%03d $s)
+      python policy_map_glyphs.py $ROOT/$n/simulations/$n/storage/$(printf %06d $LAST) --out $ROOT/analysis/policy_maps/seed_$s
+    done
+    python tip_kinematics.py $COMMON --name "$NAME" --desc "$DESC"
+    python map_flexibility.py $COMMON --name "$NAME" --desc "$DESC"
+
+## 2. Update the artifacts and the layout lab
+
+| page | url | local output |
+|---|---|---|
+| Tip kinematics analyses | https://claude.ai/artifact/F5Erzu7svW33S9z2am5SCW | `$ROOT/analysis/artifact/tip` |
+| Map and flexibility analyses | https://claude.ai/artifact/9Zwi48e3P7qncZMqkHYy7L | `$ROOT/analysis/artifact/map` |
+| TopAlign · Grasp3 Layout Lab | https://claude.ai/artifact/MJV3CNrthcF3A7TuE65JGP | `$ROOT/analysis/artifact/lab` |
+
+For the first two: download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> <entry.json>`, then `publish_files` in patch mode with `data.json` and the new `f/*.png`.
+
+For the lab: download the live `index.html`, run
+
+    python lab_export.py $COMMON --name "$NAME" --index <downloaded index.html>
+
+then publish `index.html` and the new `traj/*.json` in patch mode.
+
+Never remove existing sweeps or files. The three scripts were rebuilt from the published pages, so definitions can differ from the older entries (switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN). Say so in the new sweep's `DESC`.
+
+## 3. Former stage
+
+    python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --pretrain-epoch $LAST --stages former -o cti_measures=True <options>
+
+Then Figs 5, 6, 7 and the CTI figures 8 and 9:
+
+    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8 9
+
+## 4. Sweep specification report
+
+Always write it, also when the sweep stopped early:
+
+    python sweep_report.py $COMMON --name "$NAME" --desc "$DESC" \
+      --option '<KEY=VALUE>' --command '<launch command as executed>' --note '<failed seed, skipped step or deviation>'
+
+Repeat `--option` for every condition option (including `cti_measures=True`), `--command` for both launches and `--note` as needed. Run it on the machine that holds the runs. It writes `reports/yoked_control/$ID.md`, with every parameter of both stages. Do not commit it without asking.
+
+## Final answer
+
+Failed seeds, skipped steps, the report path, the figure folder and the artifact links.
