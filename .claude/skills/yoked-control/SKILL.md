@@ -36,6 +36,17 @@ On a remote machine use the SSH rule of CLAUDE.md and only folders the user allo
 
 Training takes hours: run it in the background; progress is in `$ROOT/progress.txt`.
 
+## Viewer
+
+Open it by default, right after the first launch, unless the request says not to. It is read-only. From `src/`, in a detached session on the machine that holds the runs:
+
+    python localwandb_server.py --db $ROOT/runs.db --figures $ROOT/figures --port 8080
+
+- Remote (Tailscale host): run it under `tmux` there and keep the default `--host 127.0.0.1`; on `runpod` (userspace Tailscale) it is then reachable at `http://<tailnet-ip>:8080/`. Check the URL answers before giving it.
+- Local: a server started inside the sandbox cannot be reached by the browser. Ask before starting it outside the sandbox, or give the user the command to type with `!`.
+
+Give the URL when it is up and in the final answer.
+
 ## 1. Active stage (with the yoked agent)
 
     python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --stages parasite -o cti_measures=True <options>
