@@ -21,7 +21,7 @@ Take these from the request. Ask only for the condition options if none are give
 | former start | end of the yoked training: checkpoint `EPOCHS-1` |
 | machine | local |
 
-`cti_measures=True` is always added. String values need quotes: `-o 'obj_set="grasp3t"'`.
+Do not set `cti_measures=True`: it makes training about four times longer. CTI is computed after training (section 3). String values need quotes: `-o 'obj_set="grasp3t"'`.
 
 From `src/`:
 
@@ -49,7 +49,7 @@ Give the URL when it is up and in the final answer.
 
 ## 1. Active stage (with the yoked agent)
 
-    python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --stages parasite -o cti_measures=True <options>
+    python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --stages parasite <options>
 
 Stop and report if any seed fails. Then run all of the following.
 
@@ -92,10 +92,11 @@ Never remove existing sweeps or files. The three scripts were rebuilt from the p
 
 ## 3. Former stage
 
-    python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --pretrain-epoch $LAST --stages former -o cti_measures=True <options>
+    python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --pretrain-epoch $LAST --stages former <options>
 
-Then Figs 5, 6, 7 and the CTI figures 8 and 9:
+Then CTI from the saved checkpoints (about 9 minutes per run and checkpoint; set `--parallel` to the free cores and memory), and Figs 5, 6, 7 and the CTI figures 8 and 9:
 
+    python cti_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
     python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8 9
 
 ## 4. Sweep specification report
@@ -105,7 +106,7 @@ Always write it, also when the sweep stopped early:
     python sweep_report.py $COMMON --name "$NAME" --desc "$DESC" \
       --option '<KEY=VALUE>' --command '<launch command as executed>' --note '<failed seed, skipped step or deviation>'
 
-Repeat `--option` for every condition option (including `cti_measures=True`), `--command` for both launches and `--note` as needed. Run it on the machine that holds the runs. It writes `reports/yoked_control/$ID.md`, with every parameter of both stages. Do not commit it without asking.
+Repeat `--option` for every condition option, `--command` for both launches and `--note` as needed. Run it on the machine that holds the runs. It writes `reports/yoked_control/$ID.md`, with every parameter of both stages. Do not commit it without asking.
 
 ## Final answer
 

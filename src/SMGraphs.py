@@ -334,7 +334,7 @@ class GraphManager:
             for i in range(side):
                 for rect in links:
                     ax.add_patch(Polygon(rect + [i, j], closed=True, fc=LINK_COLOUR, ec="#aeb6bf", lw=0.5, zorder=1))
-                xy = HAND_POINTS + [i, j]
+                xy = self.generate_sensor_points(len(colours)) + [i, j]
                 ax.scatter(xy[:, 0], xy[:, 1], s=2, c="#7f8c8d", zorder=2, linewidths=0)
                 ax.scatter(xy[:, 0], xy[:, 1], s=40 * data[j, i], c=colours, zorder=3, linewidths=0, alpha=0.9)
         ax.set_xlim(-0.1, side + 0.1)
