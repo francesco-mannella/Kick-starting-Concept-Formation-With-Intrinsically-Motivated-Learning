@@ -69,10 +69,20 @@ Policy demos, policy maps, tip kinematics, map/flexibility:
       n=$(printf parasite_%03d $s)
       python policy_map_glyphs.py $ROOT/$n/simulations/$n/storage/$(printf %06d $LAST) --out $ROOT/analysis/policy_maps/seed_$s
     done
+    # the viewer lists only files directly in $ROOT/figures: copy demos and policy maps there
+    mkdir -p $ROOT/figures
+    for f in $ROOT/analysis/demos/*.gif; do [ -e "$f" ] && cp "$f" $ROOT/figures/demo_${f##*/}; done
+    for d in $ROOT/analysis/policy_maps/seed_*; do cp $d/policy_map.png $ROOT/figures/policy_map_${d##*/}.png; done
+    for s in $(seq ${SEEDS%-*} ${SEEDS#*-}); do
+      n=$(printf parasite_%03d $s)
+      python plot_policy_weights.py $ROOT/$n/simulations/$n/storage/$(printf %06d $LAST) --out $ROOT/figures/policy_weights_seed_$s.png --title "seed $s, agent, epoch $LAST"
+    done
     python tip_kinematics.py $COMMON --name "$NAME" --desc "$DESC"
     python map_flexibility.py $COMMON --name "$NAME" --desc "$DESC"
 
 ## 2. Update the artifacts and the layout lab
+
+Publish as soon as the active-stage analyses end; do not wait for the former stage or CTI. With a detached pipeline, check for that point and publish then.
 
 | page | url | local output |
 |---|---|---|
@@ -94,7 +104,13 @@ Never remove existing sweeps or files. The three scripts were rebuilt from the p
 
     python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --pretrain-epoch $LAST --stages former <options>
 
-Then CTI from the saved checkpoints (about 9 minutes per run and checkpoint; set `--parallel` to the free cores and memory), and Figs 5, 6, 7 and the CTI figures 8 and 9:
+Draw Figs 5, 6, 7 as soon as this stage ends, so the viewer shows them without waiting for CTI:
+
+    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7
+
+`launch_fig567.py` also draws every figure when a stage ends, so Figs 8 and 9 are empty until CTI has run: say so if asked.
+
+Then CTI from the saved checkpoints (about 9 minutes per run and checkpoint; set `--parallel` to the free cores and memory), and redraw with the CTI figures 8 and 9:
 
     python cti_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
     python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8 9
