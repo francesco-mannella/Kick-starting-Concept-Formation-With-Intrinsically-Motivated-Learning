@@ -41,7 +41,7 @@ def episodes(r):
         both = (touch[:, left].sum(-1) > 0) & (touch[:, right].sum(-1) > 0)
         changes = [0] + [t for t in range(1, len(node)) if (node[t] != node[t - 1]).any()]
         out.append(dict(ctx=int(r["ctx"][i]), rot=round(float(r["rot"][i]), 3), rot0=round(float(r["rot0"][i]), 3),
-                        str=round(float(r["stretch"][i]), 3), touch=int(er.STEPS[hit[0]]) if len(hit) else 0, grasp=int(both.sum()),
+                        str=round(float(r["stretch"][i]), 3), touch=int(er.STEPS[hit[0]]) if len(hit) else 0, tc=len(hit), grasp=int(both.sum()),
                         th=np.round(r["joints"][i], 2).tolist(),
                         goals=[[int(er.STEPS[t]), int(node[t, 0]), int(node[t, 1])] for t in changes]))
     return out
