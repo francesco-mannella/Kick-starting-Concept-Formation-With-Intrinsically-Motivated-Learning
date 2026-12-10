@@ -89,6 +89,7 @@ Publish as soon as the active-stage analyses end; do not wait for the former sta
 | Tip kinematics analyses | https://claude.ai/artifact/F5Erzu7svW33S9z2am5SCW | `$ROOT/analysis/artifact/tip` |
 | Map and flexibility analyses | https://claude.ai/artifact/9Zwi48e3P7qncZMqkHYy7L | `$ROOT/analysis/artifact/map` |
 | TopAlign · Grasp3 Layout Lab | https://claude.ai/artifact/MJV3CNrthcF3A7TuE65JGP | `$ROOT/analysis/artifact/lab` |
+| Sweep gallery | https://claude.ai/artifact/S7ZmmoKDhTxiomfJ8AT9oa | `$ROOT/analysis/artifact/gallery` |
 
 For the first two: download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> <entry.json>`, then `publish_files` in patch mode with `data.json` and the new `f/*.png`.
 
@@ -97,6 +98,16 @@ For the lab: download the live `index.html`, run
     python lab_export.py $COMMON --name "$NAME" --index <downloaded index.html>
 
 then publish `index.html` and the new `traj/*.json` in patch mode.
+
+For the gallery, add whatever exists among Figs 5-9, policy demos, grasp demos and, per seed, the final policy map, policy weights and visual, proprio and touch maps (`www/` of each run). Run it from `src/` on a machine with ffmpeg:
+
+    CK=$ROOT/$(printf parasite_%03d ${SEEDS%-*})/simulations/$(printf parasite_%03d ${SEEDS%-*})/storage/$(printf %06d $LAST)
+    python gallery_export.py --id $ID --name "$NAME" --desc "$DESC" --date $(date -r $CK/weights.npy +%F) \
+      --sigma <internal_sigma> --maps <adam, or 'ema <map_ema_eta>'> --prune <policy_prune> --kind sweep --seeds $SEEDS \
+      --figures $ROOT/figures --runs $ROOT --out $ROOT/analysis/artifact/gallery
+    # a pilot without the former stage: --kind pilot; weights over training, if made: --wfigs <dir> --wprefix <prefix>
+
+Download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> $ROOT/analysis/artifact/gallery/entry.json`, then `publish_files` in patch mode with `data.json`, `p/$ID.json` and `t/$ID.webp` (same paths). Each sweep is two files, a media pack and a thumbnail strip, because a version holds at most 512 files; a pack must stay under 32 MiB (the script warns above 30). Rerun the export and republish after the former stage and again after CTI, so Figs 5-9 are in the gallery; the entry with the same id is replaced.
 
 Never remove existing sweeps or files. The three scripts were rebuilt from the published pages, so definitions can differ from the older entries (switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN). Say so in the new sweep's `DESC`.
 
@@ -114,6 +125,8 @@ Then CTI from the saved checkpoints (about 9 minutes per run and checkpoint; set
 
     python cti_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
     python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8 9
+
+After each of the two drawings, rerun `gallery_export.py` and republish the gallery entry (section 2).
 
 ## 4. Sweep specification report
 
