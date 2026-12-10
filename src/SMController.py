@@ -191,7 +191,12 @@ class SMController:
 
     def processLocalCompetence(self, comp):
         # comp = 2 * (np.maximum(0.5, comp) - 0.5)
-        comp = np.tanh(self.params.local_decay * comp)
+        k = self.params.local_decay
+        if self.params.local_comp_norm:
+            # reaches 1 only at full competence; k = 0 is linear
+            comp = comp if k == 0 else np.tanh(k * comp) / np.tanh(k)
+        else:
+            comp = np.tanh(k * comp)
         return comp
 
     def get_global_local_competence(self, unprocessed_local_comp):

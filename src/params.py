@@ -50,6 +50,7 @@ class Parameters(ParameterManager):
         policy_params_amplitude=0.07,
         decay=5.0,
         local_decay=5.0,
+        local_comp_norm=False,
         base_match_sigma=1.5,
         match_sigma=1.5,
         base_internal_sigma=0.1,
@@ -190,6 +191,7 @@ class Parameters(ParameterManager):
         self.policy_params_amplitude = policy_params_amplitude
         self.decay = decay
         self.local_decay = local_decay
+        self.local_comp_norm = local_comp_norm
         self.base_match_sigma = base_match_sigma
         self.match_sigma = match_sigma
         self.base_internal_sigma = base_internal_sigma
