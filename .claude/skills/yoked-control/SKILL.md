@@ -8,6 +8,8 @@ Request: $ARGUMENTS
 
 "Yoked" is the name for what the code calls `parasite` (run folders, flags and metric keys keep `parasite`).
 
+Code: always the grasp3t branch, whatever the session's working directory. Locally, `src/`, `reports/` and every other relative path below mean `/home/fmannella/Dropbox/Projects/current/Kick-starting-Sources/.claude/worktrees/grasp3t/...`; on a remote machine, a clone of grasp3t.
+
 ## Settings
 
 Take these from the request. Ask only for the condition options if none are given.
