@@ -88,12 +88,12 @@ def load_main(root, seed, epoch):
     return main
 
 
-def run(main, state, donor=None, actions=None):
+def run(main, state, donor=None, actions=None, controller=None):
     """Evaluate the 360 episodes; with donor, episode i receives from policy onset the actions recorded in episode donor[i]."""
     from early_measures import evaluate_matched
     from SMEnv import SMEnv
 
-    c, n, stime = main.controller, len(main.episode_dataset), main.params.stime
+    c, n, stime = controller or main.controller, len(main.episode_dataset), main.params.stime
     onset = main.params.drop_first_n_steps + main.params.policy_selection_steps
     index, logs, step = {}, [], SMEnv.step
 
@@ -146,7 +146,7 @@ def first_segment(intact, onset):
     return mask
 
 
-def goal_match(main, rec, intact):
+def goal_match(main, rec, intact, controller=None):
     """Match, and its touch part, of a run's touch and proprioception against the intact run's first goal at every step."""
     stime = main.params.stime
     contact = (rec["touch"] > 0).any(-1)
@@ -154,7 +154,7 @@ def goal_match(main, rec, intact):
     zeros = np.zeros_like(rec["touch_xy"])
     xy = [np.nan_to_num(rec[k], nan=1e3) for k in ("visual_xy", "touch_xy", "proprio_xy")]
     goal = np.nan_to_num(intact["goal_xy"][:, [main.params.drop_first_n_steps + main.params.policy_selection_steps]])
-    match, per_mod = main.controller.computeMatchSimple(*xy, zeros, np.broadcast_to(goal, zeros.shape), ss_contact=contact)
+    match, per_mod = (controller or main.controller).computeMatchSimple(*xy, zeros, np.broadcast_to(goal, zeros.shape), ss_contact=contact)
     return match, per_mod[..., 1]
 
 
@@ -174,6 +174,49 @@ def first_event(match, touch_match, onset, touch_th, match_th, hold=None):
     found = hit.any(1)
     t = np.where(found, hit.argmax(1) + onset + 1, -1)
     return t, np.where(found, gain[np.arange(len(t)), hit.argmax(1)], 0.0)
+
+
+def switch_errors(intact, event_t, onset, a, T):
+    """Episodes whose policy switch is not at the end of the action interval after the detected event."""
+    gid = intact["goal_id"][:, onset:, 0]
+    changed = np.isfinite(gid) & (gid != gid[:, :1])
+    switch = np.where(changed.any(1), onset + changed.argmax(1), -1)
+    expected = np.where((event_t >= 0) & ((event_t // a + 1) * a < T), (event_t // a + 1) * a, -1)
+    return int((switch != expected).sum())
+
+
+def draw_donors(labels, rng):
+    """For each episode a random other episode of its own type, and one of a random other type."""
+    n, types = len(labels), np.unique(labels)
+    same, other = np.arange(n), np.arange(n)
+    for i in range(n):
+        mates = np.where((labels == labels[i]) & (np.arange(n) != i))[0]
+        if len(mates):
+            same[i] = rng.choice(mates)
+        others = types[types != labels[i]]
+        if len(others):
+            other[i] = rng.choice(np.where(labels == rng.choice(others))[0])
+    return same, other
+
+
+def swap_gains(main, controller, k=8, seed=0):
+    """Match gain at the event of the controller's own episodes, and of the same episodes run with the commands of a donor of the same type or of another type."""
+    onset = main.params.drop_first_n_steps + main.params.policy_selection_steps
+    a, T = main.params.action_steps, main.params.stime
+    n, state = len(main.episode_dataset), controller.rng.get_state()
+    intact = run(main, state, controller=controller)
+    match, touch_match = goal_match(main, intact, intact, controller)
+    event_t, event_inc = first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th)
+    labels = kmeans(behaviour_features(intact["joints"][:, onset - 1:]), k).labels_
+    same, other = draw_donors(labels, np.random.default_rng(seed))
+    valid = (event_t >= 0) & (np.bincount(labels)[labels] > 1)
+    out = dict(gain_own=event_inc[valid].mean(), gain_events=(event_t >= 0).mean(), gain_types=len(np.unique(labels)),
+               gain_rule_errors=switch_errors(intact, event_t, onset, a, T))
+    for name, donors in (("same", same), ("other", other)):
+        m, _ = goal_match(main, run(main, state, donors, intact["actions"], controller), intact, controller)
+        out[f"gain_{name}"] = (m[np.arange(n), event_t] - m[:, onset])[valid].mean()
+    out["gain_lost"] = (out["gain_same"] - out["gain_other"]) / out["gain_own"]
+    return {key: float(v) for key, v in out.items()}
 
 
 def record(root, seed, epoch, out, rule="fixed"):
@@ -196,11 +239,7 @@ def record(root, seed, epoch, out, rule="fixed"):
     event_t, event_inc = first_event(match, touch_match, onset, *thresholds)
     a, T = main.params.action_steps, main.params.stime
     run_t = event_t if rule == "fixed" else first_event(match, touch_match, onset, *thresholds, hold=a)[0]
-    gid = intact["goal_id"][:, onset:, 0]
-    changed = np.isfinite(gid) & (gid != gid[:, :1])
-    switch = np.where(changed.any(1), onset + changed.argmax(1), -1)
-    expected = np.where((run_t >= 0) & ((run_t // a + 1) * a < T), (run_t // a + 1) * a, -1)
-    event_error = int((switch != expected).sum())
+    event_error = switch_errors(intact, run_t, onset, a, T)
     rule_differs = float((run_t != event_t).mean())
     match_error = float(np.nanmax(np.abs(np.where(mask, match - intact["match"][..., 0], np.nan))))
     own = run(main, state, np.arange(n), intact["actions"])

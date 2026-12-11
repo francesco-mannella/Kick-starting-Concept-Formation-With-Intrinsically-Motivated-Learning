@@ -359,40 +359,20 @@ def protocol_lines():
             f"The five joint DoF (d1-d5) are taken for steps {ROW0}-{ROW0 + WINDOW - 1}. For each seed a PCA over the five DoF (raw covariance, all episodes and steps) gives PC1 (sign: largest loading positive), one {WINDOW}-step series per episode. "
             "The variance of PC1 is decomposed in a balanced EPISODE(SIZE x ROT) x TS design into size, rotation, size x rotation, episode within cell, time and their interactions with time. "
             "Size effect = size + size x time share. Permutation test: size labels shuffled among episodes of the same rotation; excess = observed share minus the mean null share; across seeds a one-sample t-test of the excess against 0. "
-            "Monotone: the mean PC1 of S, M, L is ordered S<M<L or S>M>L. "
-            "Cell Transfer Index (CTI): a decoder (PCA 10 + linear discriminant) of the 9 size x rotation cells is fitted on the d1-d5 trajectories of the intact run of the same seed; intact accuracy is 5-fold cross-validated, a control run (constant-mean, shuffled, untrained) is scored with the decoder fitted on all intact episodes; "
-            "CTI = (accuracy - 1/9) / (intact accuracy - 1/9). Size and rotation kept use the size and rotation parts of the same predictions (chance 1/3). "
-            "The size share of PC1 variance does not separate shuffled from intact policies (shuffling keeps node selection by size), CTI does.", ""]
+            "Monotone: the mean PC1 of S, M, L is ordered S<M<L or S>M>L. ", ""]
 
 
 def per_seed_lines(out, tag):
     res = tag_results(out, tag)
-    L = [f"## Per-seed results for {tag}", "", "| seed | CTI | 9-cell accuracy | PC1 share | size share | excess | p | monotone | mean PC1 S / M / L | time | rot | episode within cell |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    L = [f"## Per-seed results for {tag}", "", "| seed | 9-cell accuracy | PC1 share | size share | excess | p | monotone | mean PC1 S / M / L | time | rot | episode within cell |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for _, r in res.iterrows():
-        cti = f"{r.cti:.2f} | {r.acc_cell:.2f}" if "cti" in r and not np.isnan(r.cti) else "n/a | n/a"
-        L.append(f"| {int(r.seed)} | {cti} | {r.pc1_share:.2f} | {r.size_total:.1%} | {r.excess:+.1%} | {r.p_size:.3f} | {'yes' if r.monotone else 'no'} | {r.mean_S:+.2f} / {r.mean_M:+.2f} / {r.mean_L:+.2f} | {r['time']:.1%} | {r['rot']:.1%} | {r['episode(size x rot)']:.1%} |")
+        acc = f"{r.acc_cell:.2f}" if "cti" in r and not np.isnan(r.cti) else "n/a"
+        L.append(f"| {int(r.seed)} | {acc} | {r.pc1_share:.2f} | {r.size_total:.1%} | {r.excess:+.1%} | {r.p_size:.3f} | {'yes' if r.monotone else 'no'} | {r.mean_S:+.2f} / {r.mean_M:+.2f} / {r.mean_L:+.2f} | {r['time']:.1%} | {r['rot']:.1%} | {r['episode(size x rot)']:.1%} |")
     return L + [""]
 
 
-def cti_lines(out, tags, focus=None):
-    L = ["## Cell Transfer Index: size x rotation structure kept from the intact run", "",
-         "| condition | seeds | 9-cell accuracy (chance 0.11) | intact cross-validated accuracy | CTI (mean +- s.e.m.) | size kept | rotation kept | MI transfer | MI transfer, size only | seeds above chance (p<.05) | CTI vs 0 t-test p | paired Wilcoxon p (intact vs condition) |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for t in tags:
-        s = condition_summary(tag_results(out, t))
-        if "cti" in s:
-            L.append(f"| {t}{' (this)' if t == focus else ''} | {s['cti_n']} | {s['acc_cell']:.2f} | {s['acc_ref']:.2f} | {s['cti']:.2f} +- {s['cti_sem']:.2f} | {s['size_ret']:.2f} | {s['rot_ret']:.2f} | {s['mit']:.2f} | {s['mit_size']:.2f} | {s['cti_sig']}/{s['cti_n']} | {s['cti_p']:.3f} | {s['cti_w']:.3f} |")
-    return L + ["", "CTI = (accuracy - 1/9) / (intact accuracy - 1/9): 1 = the structure of the intact run of the same seed, 0 = chance. The intact row is 1 by construction (cross-validated).", ""]
-
-
-def cti_headline(out, tags):
-    for t in tags:
-        f = Path(out, "results", f"{t}_per_seed.csv")
-        s = condition_summary(pd.read_csv(f)) if f.exists() else {}
-        print(f"{t:18s}" + (f"CTI {s['cti']:.2f} +- {s['cti_sem']:.2f} (9-cell accuracy {s['acc_cell']:.2f} vs intact {s['acc_ref']:.2f}; size kept {s['size_ret']:.2f}, rotation kept {s['rot_ret']:.2f}; {s['cti_sig']}/{s['cti_n']} seeds above chance)" if "cti" in s else "no CTI data (export with size_effect.py export, then analyze)"))
-
-
 def comparison_lines(out, tags, focus=None):
-    L = cti_lines(out, tags, focus) + ["## Size effect by condition", "",
+    L = ["## Size effect by condition", "",
          "| condition | seeds | PC1 share of the 5-DoF variance | size share (mean +- s.e.m.) | excess over null | t-test p (excess > 0) | seeds with p<.05 | seeds with monotone size order | mean cos between seeds' PC1 axes |", "|---|---|---|---|---|---|---|---|---|"]
     for t in tags:
         s = condition_summary(tag_results(out, t))

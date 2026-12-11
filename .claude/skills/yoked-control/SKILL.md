@@ -1,6 +1,6 @@
 ---
 name: yoked-control
-description: Run a complete yoked-control sweep (active agent with its yoked agent, then former-yoked; formerly "parasite/active/former") with all post-analyses, artifact updates and Figs 5-9. Use when asked for a yoked-control or parasite sweep.
+description: Run a complete yoked-control sweep (active agent with its yoked agent, then former-yoked; formerly "parasite/active/former") with all post-analyses, artifact updates and Figs 5-8. Use when asked for a yoked-control or parasite sweep.
 argument-hint: [id] [KEY=VALUE options] [seeds] [epochs] [machine]
 ---
 
@@ -23,7 +23,7 @@ Take these from the request. Ask only for the condition options if none are give
 | former start | end of the yoked training: checkpoint `EPOCHS-1` |
 | machine | local |
 
-Do not set `cti_measures=True`: it makes training about four times longer. CTI is computed after training (section 3). String values need quotes: `-o 'obj_set="grasp3t"'`.
+Do not set `cti_measures=True`: it makes training about four times longer. The match gain is computed after training (section 3). String values need quotes: `-o 'obj_set="grasp3t"'`.
 
 From `src/`:
 
@@ -55,11 +55,9 @@ Give the URL when it is up and in the final answer.
 
 Stop and report if any seed fails. Then run all of the following.
 
-Counterfactuals:
+Size effect:
 
-    for p in intact:$ID constant_mean:${ID}_const swap:${ID}_swap shuffle_within_context:${ID}_within shuffle_all_used:${ID}_shufall; do
-      python size_effect.py export --root $ROOT --run 'parasite_{seed:03d}' --seeds $SEEDS --epoch $LAST --out $ROOT/analysis/size_effect --policy ${p%:*} --tag ${p#*:}
-    done
+    python size_effect.py export --root $ROOT --run 'parasite_{seed:03d}' --seeds $SEEDS --epoch $LAST --out $ROOT/analysis/size_effect --policy intact --tag $ID
     python size_effect.py analyze --out $ROOT/analysis/size_effect
     python size_effect.py summary --out $ROOT/analysis/size_effect
 
@@ -84,7 +82,7 @@ Policy demos, policy maps, tip kinematics, map/flexibility:
 
 ## 2. Update the artifacts and the layout lab
 
-Publish as soon as the active-stage analyses end; do not wait for the former stage or CTI. With a detached pipeline, check for that point and publish then.
+Publish as soon as the active-stage analyses end; do not wait for the former stage or the match gain. With a detached pipeline, check for that point and publish then.
 
 | page | url | local output |
 |---|---|---|
@@ -101,7 +99,7 @@ For the lab: download the live `index.html`, run
 
 then publish `index.html` and the new `traj/*.json` in patch mode.
 
-For the gallery, add whatever exists among Figs 5-9, policy demos, grasp demos and, per seed, the final policy map, policy weights and visual, proprio and touch maps (`www/` of each run). Run it from `src/` on a machine with ffmpeg:
+For the gallery, add whatever exists among Figs 5-8, policy demos, grasp demos and, per seed, the final policy map, policy weights and visual, proprio and touch maps (`www/` of each run). Run it from `src/` on a machine with ffmpeg:
 
     CK=$ROOT/$(printf parasite_%03d ${SEEDS%-*})/simulations/$(printf parasite_%03d ${SEEDS%-*})/storage/$(printf %06d $LAST)
     python gallery_export.py --id $ID --name "$NAME" --desc "$DESC" --date $(date -r $CK/weights.npy +%F) \
@@ -109,7 +107,7 @@ For the gallery, add whatever exists among Figs 5-9, policy demos, grasp demos a
       --figures $ROOT/figures --runs $ROOT --out $ROOT/analysis/artifact/gallery
     # a pilot without the former stage: --kind pilot; weights over training, if made: --wfigs <dir> --wprefix <prefix>
 
-Download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> $ROOT/analysis/artifact/gallery/entry.json`, then `publish_files` in patch mode with `data.json`, `p/$ID.json` and `t/$ID.webp` (same paths). Each sweep is two files, a media pack and a thumbnail strip, because a version holds at most 512 files; a pack must stay under 32 MiB (the script warns above 30). Rerun the export and republish after the former stage and again after CTI, so Figs 5-9 are in the gallery; the entry with the same id is replaced.
+Download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> $ROOT/analysis/artifact/gallery/entry.json`, then `publish_files` in patch mode with `data.json`, `p/$ID.json` and `t/$ID.webp` (same paths). Each sweep is two files, a media pack and a thumbnail strip, because a version holds at most 512 files; a pack must stay under 32 MiB (the script warns above 30). Rerun the export and republish after the former stage and again after the match gain, so Figs 5-8 are in the gallery; the entry with the same id is replaced.
 
 Never remove existing sweeps or files. The three scripts were rebuilt from the published pages, so definitions can differ from the older entries (switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN). Say so in the new sweep's `DESC`.
 
@@ -117,16 +115,16 @@ Never remove existing sweeps or files. The three scripts were rebuilt from the p
 
     python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --pretrain-epoch $LAST --stages former <options>
 
-Draw Figs 5, 6, 7 as soon as this stage ends, so the viewer shows them without waiting for CTI:
+Draw Figs 5 and 6 as soon as this stage ends, so the viewer shows them without waiting for the match gain:
 
-    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7
+    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6
 
-`launch_fig567.py` also draws every figure when a stage ends, so Figs 8 and 9 are empty until CTI has run: say so if asked.
+`launch_fig567.py` also draws every figure when a stage ends, so Figs 7 and 8 are empty until the match gain has run: say so if asked.
 
-Then CTI from the saved checkpoints (about 9 minutes per run and checkpoint; set `--parallel` to the free cores and memory), and redraw with the CTI figures 8 and 9:
+Then the match gain at the event from the saved checkpoints: each run is evaluated with its own movements, with a donor of the same type and with a donor of another type (about 2 minutes per run, checkpoint and controller; the active stage has two controllers, agent and yoked; set `--parallel` to the free cores and memory). Redraw with Figs 7 (proper gain, the gain with the own movements) and 8 (improper gain, the gain with a donor of another type):
 
-    python cti_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
-    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8 9
+    python gain_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
+    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8
 
 After each of the two drawings, rerun `gallery_export.py` and republish the gallery entry (section 2).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Compute the Cell Transfer Index from saved checkpoints and add it to runs.db under the training keys."""
+"""Compute the match gain at the event with own movements and with donors of the same and of another type from saved checkpoints; add it to runs.db under the training keys."""
 import argparse
 import contextlib
 import io
@@ -8,12 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
+import behaviour_affordance as ba
 import episode_record as er
 import localwandb
-from size_effect import CTI_KINDS, cti_metrics, parse_seeds, perturbed_cti
+import size_effect as se
+from size_effect import parse_seeds
 
 
-def compute(root, name, epoch):
+def compute(root, name, epoch, k, per_cell):
     import __main__
 
     import box2dsim  # noqa: F401
@@ -23,15 +25,19 @@ def compute(root, name, epoch):
     __main__.Main = Main
     dump = er.storage(root, 0, name) / f"{epoch:06d}" / "main.dump.npy"
     main = np.load(dump, allow_pickle=True)[0]
-    main.params.use_wandb, main.params.motor_noise = False, 0.0
+    main.params.use_wandb, main.params.motor_noise, main.epoch = False, 0.0, epoch
+    assert main.params.modalities_weights[3] == 0, "match uses the action representation"
+    assert main.params.credit_hold_steps == 0, "held events are not reproduced"
+    se.PER_CELL, se.SD_ROT_DEG, se.SD_STRETCH = per_cell, 5.0, 0.05
+    main.episode_dataset, main.obj_params_space = se.perturbed_dataset(main)
     controllers = {"": main.controller}
     if name.startswith("parasite"):
         controllers["_par"] = main.controller_par
     metrics = {}
     for suffix, controller in controllers.items():
         with contextlib.redirect_stdout(io.StringIO()):
-            cti = perturbed_cti(main, controller, epoch, CTI_KINDS, 1, np.random.default_rng(0), n_perm=0)
-        metrics.update({f"eval_{k}{suffix}": float(v) for k, v in cti_metrics(cti).items()})
+            gains = ba.swap_gains(main, controller, k)
+        metrics.update({f"eval_{key}{suffix}": v for key, v in gains.items()})
     return name, epoch, metrics
 
 
@@ -40,6 +46,8 @@ def main():
     p.add_argument("--root", required=True)
     p.add_argument("--seeds", default="100-109")
     p.add_argument("--every", type=int, default=250, help="Checkpoint spacing; the last checkpoint is always included")
+    p.add_argument("--types", type=int, default=8, help="Number of movement types")
+    p.add_argument("--per-cell", type=int, default=40, help="Perturbed episodes per size x rotation cell")
     p.add_argument("--parallel", type=int, default=4)
     a = p.parse_args()
     jobs = []
@@ -47,7 +55,7 @@ def main():
         for seed in parse_seeds(a.seeds):
             name = f"{stage}_{seed:03d}"
             found = sorted(int(d.parent.name) for d in er.storage(a.root, 0, name).glob("*/main.dump.npy"))
-            jobs += [(a.root, name, e) for e in found if e % a.every == 0 or e == found[-1]]
+            jobs += [(a.root, name, e, a.types, a.per_cell) for e in found if e % a.every == 0 or e == found[-1]]
     con = localwandb.connect(Path(a.root, "runs.db"))
     with ProcessPoolExecutor(a.parallel, max_tasks_per_child=1) as pool:
         for name, epoch, metrics in pool.map(compute, *zip(*jobs)):
