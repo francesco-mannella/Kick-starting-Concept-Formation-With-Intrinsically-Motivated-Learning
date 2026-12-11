@@ -63,7 +63,7 @@ def figure(d, labels, k, path):
         for j in range(joints.shape[2]):
             top.plot(t, joints[m, :, j].mean(0), label=f"joint {j + 1}")
         top.set_ylim(-2.3, 2.3)
-        top.set_title(f"cluster {col + 1}: {m.sum()} episodes", fontsize=10)
+        top.set_title(f"type {col + 1}: {m.sum()} episodes", fontsize=10)
         top.tick_params(labelsize=7)
         if col == 0:
             top.legend(fontsize=6, ncol=2)

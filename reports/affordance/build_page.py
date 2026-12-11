@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TOP = """<header class="top">
 <h1>Behaviour-first affordance measure</h1>
-<p>Movements are clustered first, without looking at the object categories. Then each score asks how much of a cluster is given away by the input before action, by the touch that follows, or by the 9 size x rotation cells. Computed from recordings already saved for each sweep; no new evaluations.</p>
+<p>In every episode the agent moves its arm differently depending on the object. Here the arm movements are first sorted into types, without looking at the object. Then we ask what each type lines up with: what the agent sees before it moves, what it touches, and the size and rotation of the object. Open a sweep to see its runs and how well its movement types carry over from one episode to another.</p>
 <nav id="nav"></nav>
 </header>
 """
@@ -35,7 +35,7 @@ def main():
     sweeps = [json.loads(path.read_text()) for path in Path(a.entries).glob("*/entry.json")]
     sweeps.sort(key=lambda s: (s["date"] or "", s["id"]))
     for s in sweeps:
-        for rel in s["figs"].values():
+        for rel in [*s["figs"].values(), *s.get("event", {}).get("figs", {}).values()]:
             shutil.copy(Path(a.entries, s["id"], rel), out / rel)
     (out / "data.json").write_text(json.dumps({"sweeps": sweeps}))
     (out / "index.html").write_text(html(Path(a.tip).read_text()))

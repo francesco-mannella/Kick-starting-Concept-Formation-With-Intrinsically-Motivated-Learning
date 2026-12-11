@@ -176,7 +176,7 @@ def first_event(match, touch_match, onset, touch_th, match_th, hold=None):
     return t, np.where(found, gain[np.arange(len(t)), hit.argmax(1)], 0.0)
 
 
-def record(root, seed, epoch, out):
+def record(root, seed, epoch, out, rule="fixed"):
     path = Path(out) / f"aff_{seed}.npz"
     if path.exists():
         return path
@@ -195,7 +195,7 @@ def record(root, seed, epoch, out):
     thresholds = main.params.touch_incr_th, main.params.match_incr_th
     event_t, event_inc = first_event(match, touch_match, onset, *thresholds)
     a, T = main.params.action_steps, main.params.stime
-    run_t, _ = first_event(match, touch_match, onset, *thresholds, hold=a)
+    run_t = event_t if rule == "fixed" else first_event(match, touch_match, onset, *thresholds, hold=a)[0]
     gid = intact["goal_id"][:, onset:, 0]
     changed = np.isfinite(gid) & (gid != gid[:, :1])
     switch = np.where(changed.any(1), onset + changed.argmax(1), -1)
@@ -219,7 +219,7 @@ def record(root, seed, epoch, out):
     series = np.zeros((k, n, T), np.float32)
     for c in range(k):
         members = np.where(labels == c)[0]
-        donors[c] = [rng.choice(members[members != i]) for i in range(n)]
+        donors[c] = [rng.choice(members[members != i]) if (members != i).any() else i for i in range(n)]
         rec = run(main, state, donors[c], intact["actions"])
         dist[c] = np.linalg.norm(touch_profile(rec["touch"], onset) - profile, axis=1)
         m, touch_m = goal_match(main, rec, intact)
@@ -274,9 +274,10 @@ def analyse(path):
     row["allk_stability"] = [stability(x, j) for j in KS]
 
     within = np.arange(k)[:, None] == labels[None]
+    valid = np.bincount(labels)[labels] > 1
     for key in ("touch_dist", "mean_match", "max_match"):
-        row[f"{key}_within"] = float((z[key] * within).sum(0).mean())
-        row[f"{key}_between"] = float(((z[key] * ~within).sum(0) / (k - 1)).mean())
+        row[f"{key}_within"] = float((z[key] * within).sum(0)[valid].mean())
+        row[f"{key}_between"] = float(((z[key] * ~within).sum(0) / (k - 1))[valid].mean())
     row["touch_cost"] = row["touch_dist_between"] - row["touch_dist_within"]
     row["match_cost"] = row["mean_match_within"] - row["mean_match_between"]
     row["max_match_cost"] = row["max_match_within"] - row["max_match_between"]
@@ -287,7 +288,7 @@ def analyse(path):
     had = z["event_t"] >= 0
     for key, v in (("event_inc", z["replay_event_inc"]), ("event_rate", (z["replay_event_t"] >= 0) * 1.0),
                    ("at_event_inc", np.nan_to_num(z["at_event_inc"]))):
-        keep = had if key == "at_event_inc" else np.ones(n, bool)
+        keep = (had if key == "at_event_inc" else np.ones(n, bool)) & valid
         row[f"{key}_within"] = float((v * within).sum(0)[keep].mean())
         row[f"{key}_between"] = float(((v * ~within).sum(0) / (k - 1))[keep].mean())
         row[f"{key}_lost"] = (row[f"{key}_within"] - row[f"{key}_between"]) / row[f"{key}_within"]
@@ -313,13 +314,15 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--seeds", default="100-109")
     p.add_argument("--epoch", type=int, default=1499)
+    p.add_argument("--rule", choices=("fixed", "old"), default="fixed",
+                   help="Event rule the run was trained with: fixed baseline, or the one before the match-baseline fix")
     p.add_argument("--parallel", type=int, default=5)
     args = p.parse_args()
     lo, hi = map(int, args.seeds.split("-"))
     seeds = range(lo, hi + 1)
     with ProcessPoolExecutor(args.parallel, max_tasks_per_child=1) as pool:
         if args.step == "record":
-            jobs = [pool.submit(record, args.root, s, args.epoch, args.out) for s in seeds]
+            jobs = [pool.submit(record, args.root, s, args.epoch, args.out, args.rule) for s in seeds]
             for job in jobs:
                 print(job.result(), flush=True)
         else:
