@@ -240,6 +240,16 @@ def record(root, seed, epoch, out):
     return path
 
 
+def composition(labels, cell, k):
+    comp = np.array([[((labels == c) & (cell == j)).sum() for j in range(9)] for c in range(k)])
+    row = {"cluster_cell_purity": float(comp.max(1).sum() / len(labels))}
+    share = comp / comp.sum(1, keepdims=True)
+    row["cells_per_cluster"] = float(np.mean(np.exp(-np.sum(share * np.log(np.where(share > 0, share, 1)), 1))))
+    share = comp / comp.sum(0, keepdims=True)
+    row["clusters_per_cell"] = float(np.mean(np.exp(-np.sum(share * np.log(np.where(share > 0, share, 1)), 0))))
+    return row
+
+
 def predictors(z):
     cell = se.cell_labels(z["ctx"], z["rot0"])
     onehot = np.eye(9)[cell]
@@ -292,13 +302,7 @@ def analyse(path):
     own = labels, np.arange(n)
     works = (z["touch_dist"] <= np.median(z["touch_dist"][own])) & (z["mean_match"] >= z["mean_match"][own][None] - 0.05)
     row["other_works"] = float((works & ~within).sum() / (~within).sum())
-    cell = se.cell_labels(z["ctx"], z["rot0"])
-    comp = np.array([[((labels == c) & (cell == j)).sum() for j in range(9)] for c in range(k)])
-    share = comp / comp.sum(1, keepdims=True)
-    row["cluster_cell_purity"] = float(comp.max(1).sum() / n)
-    row["cells_per_cluster"] = float(np.mean(np.exp(-np.sum(share * np.log(np.where(share > 0, share, 1)), 1))))
-    share = comp / comp.sum(0, keepdims=True)
-    row["clusters_per_cell"] = float(np.mean(np.exp(-np.sum(share * np.log(np.where(share > 0, share, 1)), 0))))
+    row.update(composition(labels, se.cell_labels(z["ctx"], z["rot0"]), k))
     return row
 
 

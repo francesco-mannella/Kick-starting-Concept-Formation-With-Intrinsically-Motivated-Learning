@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Behaviour-first affordance measure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#070f26);--panel:light-dark(#fff,#0f1c3d);--ink:light-dark(#0d1426,#e8ecf6);--mute:light-dark(#5a6478,#9aa5bf);--line:light-dark(#dde2ec,#243258);--band:#0b1f4b;--acc:#e0115f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,46px);text-wrap:balance}
+h2{font-size:22px;margin-bottom:10px}
+h3{font-size:16px;margin:14px 0 6px}
+.top{background:var(--band);color:#fff;padding:clamp(22px,3vw,40px) max(5vw,16px) 0}
+.top p{max-width:72ch;color:#cfd7ea;margin:10px 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{color:#cfd7ea;text-decoration:none;padding:12px 16px;border-radius:8px 8px 0 0;font-weight:500;min-height:44px}
+nav a:hover{color:#fff;background:#18306b}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+.defs{margin-top:10px;font-size:14px;line-height:1.5}
+.defs summary{cursor:pointer;font-weight:600;color:var(--acc);min-height:44px;display:flex;align-items:center}
+.defs dl{display:grid;grid-template-columns:minmax(10em,max-content) minmax(0,1fr);gap:6px 16px;margin:4px 0 0}
+.defs dt{font-weight:600}.defs dd{margin:0}
+.defs p{margin:8px 0 0;color:var(--mute)}
+@media(max-width:600px){.defs dl{grid-template-columns:minmax(0,1fr)}.defs dd{margin-bottom:6px}}
+nav label{display:flex;align-items:center;gap:8px;color:#fff;font-size:15px;font-weight:500;padding:4px 8px}
+nav select{font:inherit;font-size:15px;min-height:44px;padding:6px 10px;border-radius:6px;border:2px solid #8fa3d6;background:var(--panel);color:var(--ink);max-width:min(100%,34em);cursor:pointer}
+nav select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+nav option{background:var(--panel);color:var(--ink)}
+nav a.bug::after{content:" (bug)";font-size:13px;color:#ff8fb6}
+nav a[aria-current].bug::after{color:var(--acc)}
+main{padding:22px max(5vw,16px) 48px;max-width:1340px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.wide{grid-column:1/-1}
+.note{color:var(--mute);font-size:14px;margin:6px 0 0}
+.warn{background:color-mix(in srgb,var(--acc) 12%,var(--panel));border-color:var(--acc)}
+.scroll{overflow-x:auto}
+td a{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:700;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}
+td.on{color:var(--acc);font-weight:700}
+td.no{color:var(--mute)}
+img{max-width:100%;height:auto;display:block;border-radius:6px;background:#fff}
+[data-lb]{cursor:zoom-in}
+.zw{display:flex;flex-direction:column}.zw .xb{align-self:flex-end;margin-bottom:6px;font:500 13px "Red Hat Text",sans-serif;padding:6px 10px;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer;opacity:.85}
+.zw .xb:hover,.zw .xb:focus-visible{opacity:1;border-color:var(--acc);color:var(--acc)}
+.seedimg{max-width:820px}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mute);align-items:center}
+.key span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.key svg{flex:none}
+.key b{color:var(--ink);font-weight:700}
+#lb{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
+#lb::backdrop{background:#000a}
+#lb[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#lb header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px max(2vw,12px);background:var(--band);color:#fff}
+#lb header h2{flex:1 1 20em;margin:0;font-size:19px}
+#lb header span{color:#cfd7ea;font-size:14px}
+#lb button.nb{font:500 15px "Red Hat Text",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid #3a5290;background:#18306b;color:#fff;cursor:pointer}
+#lb button.nb:hover,#lb button.nb:focus-visible{background:var(--acc);border-color:var(--acc)}
+#lbb{overflow:auto;padding:14px max(2vw,12px);display:grid;place-items:center}
+#lbb img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+#lbb img.full{max-width:none;max-height:none;cursor:zoom-out}
+#lbf{padding:8px max(2vw,12px) 14px;max-width:1500px}#lbf .note,#lbf .key{font-size:15px}
+.gal{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.gal button{font:inherit;font-size:14px;padding:8px 12px;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+.gal button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:700}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin-top:8px}
+.kv div{border-left:3px solid var(--line);padding-left:10px}
+.kv b{display:block;font:700 24px "Red Hat Display",sans-serif}
+.kv span{font-size:13px;color:var(--mute)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 4px}nav a{padding:10px 10px}}
+</style></head><body>
+<header class="top">
+<h1>Behaviour-first affordance measure</h1>
+<p>Movements are clustered first, without looking at the object categories. Then each score asks how much of a cluster is given away by the input before action, by the touch that follows, or by the 9 size x rotation cells. Computed from recordings already saved for each sweep; no new evaluations.</p>
+<nav id="nav"></nav>
+</header>
+<main id="main"><p>Loading data…</p></main>
+<dialog id="lb" aria-label="Figure viewer"><header><h2 id="lbt"></h2><span id="lbc"></span><button type="button" class="nb" id="lbp">Previous</button><button type="button" class="nb" id="lbn">Next</button><button type="button" class="nb" id="lbx">Close</button></header><div id="lbb"></div><div id="lbf"></div></dialog>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let D;const nav=document.getElementById('nav'),main=document.getElementById('main');
+const zw=(inner,t)=>`<div class="zw"><button type="button" class="xb" aria-label="Enlarge ${esc(t)}">Enlarge</button>${inner}</div>`;
+const pic=(src,t,alt,id='',cls='')=>zw(`<img${id?` id="${id}"`:''}${cls?` class="${cls}"`:''} src="${esc(src)}" alt="${esc(alt)}" data-lb="${esc(t)}" loading="lazy">`,t);
+const SC=[['before','Input before action','#eb6834'],['touch','Touch outcome','#2a78d6'],['cell','9 cells','#1baf7a']];
+const COLS=[['info_before','Input before'],['info_touch','Touch outcome'],['info_cell','9 cells'],['info_cell_dev','Cells + deviation'],['info_size','Size'],['info_rotation','Rotation'],['info_stretch','Stretch']];
+const SHAPE=[['k','Clusters',1],['stability','Stability',2],['silhouette','Silhouette',2],['cluster_cell_purity','Cell purity',2],['cells_per_cluster','Cells per cluster',1],['clusters_per_cell','Clusters per cell',1]];
+const KEY=`<div class="key"><span>Top of each panel: mean angle of the five joints from step 50</span><span>Bottom: episodes of the cluster by size (rows) and rotation (columns)</span></div>`;
+const nm=s=>esc(s.name)+(s.bug?' (bug)':'');
+const val=(x,d=2)=>x==null?'<td class="no">–</td>':`<td>${x[0].toFixed(d)} <span class="note">±${x[1].toFixed(2)}</span></td>`;
+const one=(v,d=2)=>v==null?'<td class="no">–</td>':`<td>${(+v).toFixed(d)}</td>`;
+const SCORED=[['Input before','Share of the cluster entropy that the visual input and eye position, one step before action, give away (cross-validated, above a label-shuffle baseline). 0 = nothing, 1 = the cluster is fully determined; the shuffle baseline can push it slightly above 1, more with many clusters.'],['Touch outcome','The same for the touch each sensor makes over the behaviour window.'],['9 cells','The same for the size x rotation cell, the categories CTI and MI use. Input or touch above this means the behaviour follows differences the cells do not name.'],['Cells + deviation','Cell plus the episode\'s own deviation in rotation and stretch.'],['Size / Rotation / Stretch','The same for one object parameter alone.'],['±','Standard error over the 10 seeds.'],['–','Not computable from the saved data of that sweep.']];
+const SHAPED=[['Clusters','Number of behaviour clusters, chosen per seed by silhouette between 3 and 12. A sweep at 12 has hit the upper limit.'],['Stability','Agreement of clusterings fitted on two halves of the episodes (adjusted Rand index).'],['Silhouette','Separation of the clusters.'],['Cell purity','Share of episodes that belong to the most frequent cell of their cluster.'],['Cells per cluster','Effective number of cells inside a cluster.'],['Clusters per cell','Effective number of behaviours used for one cell.']];
+function defs(rows){return `<details class="defs"><summary>What the values mean</summary><dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`}
+let K='8';
+const at=s=>K=='own'?s.scores:{...s.scores,...s.at_k[K]};
+function table(S,cols,d){return `<div class="scroll"><table><thead><tr><th>Sweep</th>${cols.map(c=>`<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${S.map(s=>`<tr><td><a href="#${esc(s.id)}">${nm(s)}</a></td>${cols.map(c=>val(at(s)[c[0]],c[2]??d)).join('')}</tr>`).join('')}</tbody></table></div>`}
+function dots(S){const W=900,L=330,H=34,x=v=>L+v/1.1*(W-L-20);
+let g='';for(const v of [0,.2,.4,.6,.8,1])g+=`<line x1="${x(v)}" x2="${x(v)}" y1="0" y2="${S.length*H}" stroke="var(--line)"/><text x="${x(v)}" y="${S.length*H+16}" text-anchor="middle" font-size="13" fill="var(--mute)">${v}</text>`;
+S.forEach((s,i)=>{g+=`<text x="0" y="${i*H+H/2+4}" font-size="13" fill="var(--ink)">${nm(s).slice(0,52)}</text>`;SC.forEach(([k,l,c],j)=>{const q=at(s)['info_'+k];if(!q)return;const y=i*H+8+j*9;g+=`<line x1="${x(q[0]-q[1])}" x2="${x(q[0]+q[1])}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2"/><circle cx="${x(q[0])}" cy="${y}" r="4" fill="${c}"><title>${esc(s.name)}, ${l}: ${q[0].toFixed(2)} ±${q[1].toFixed(2)}</title></circle>`})});
+return `<div class="key">${SC.map(([,l,c])=>`<span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${c}"/></svg><b>${l}</b></span>`).join('')}</div><div class="scroll"><svg viewBox="0 0 ${W} ${S.length*H+22}" style="width:100%;min-width:640px" role="img" aria-label="Encoding scores per sweep">${g}</svg></div>`}
+function block(S,title,note){if(!S.length)return'';const C=K=='own'?COLS:COLS.slice(0,3),H=K=='own'?SHAPE:[SHAPE[1],SHAPE[3]];return `<section class="p wide"><h2>${title}</h2><p class="note">${note}</p>${dots(S)}<h3>What the behaviour clusters encode</h3>${table(S,C,2)}${defs(SCORED)}<h3>The clusters</h3>${table(S,H,2)}${defs(SHAPED)}</section>`}
+function overview(){const S=ORD();
+main.innerHTML=`<div class="grid"><section class="p wide"><h2>Compare at the same number of clusters</h2><div class="gal" id="kk">${['3','4','5','6','7','8','9','10','11','12','own'].map(k=>`<button type="button" data-k="${k}" aria-pressed="${k==K}">${k=='own'?'chosen per seed':k+' clusters'}</button>`).join('')}</div><p class="note">The scores rise with the number of clusters, and the number chosen by silhouette differs between sweeps (about 5 to 12). Compare sweeps at a fixed number; 'chosen per seed' shows each sweep at its own, with the other predictors and cluster measures.</p></section>`+block(S.filter(s=>!s.reduced),'Sweeps with full data','360 perturbed episodes per seed, behaviour from steps 50-150.')+block(S.filter(s=>s.reduced),'Older sweeps, reduced data','180 other episodes per seed and no per-sensor touch or pre-action input. Read these against each other, not against the block above.')+`</div>`;
+document.getElementById('kk').onclick=e=>{const b=e.target.closest('button');if(b){K=b.dataset.k;overview()}};}
+function sweep(s){
+const q=k=>s.scores[k]==null?'–':s.scores[k][0].toFixed(2);
+let h=`<div class="grid"><section class="p wide${s.bug?' warn':''}"><h2>${nm(s)}, seeds ${esc(s.seeds)}</h2><p style="margin:0">${esc(s.desc)}</p>${s.reduced?'<p class="note">Reduced data: 180 episodes per seed, no touch or pre-action input scores.</p>':''}<div class="kv">${[['info_before','input before action'],['info_touch','touch outcome'],['info_cell','9 cells'],['k','clusters per seed'],['stability','cluster stability'],['cluster_cell_purity','cell purity']].map(([k,l])=>`<div><b>${q(k)}</b><span>${l}</span></div>`).join('')}</div></section>`;
+h+=`<section class="p wide"><h2>Per seed: scores</h2><div class="scroll"><table><thead><tr><th>Seed</th><th>Clusters</th>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}<th>Stability</th><th>Cell purity</th></tr></thead><tbody>${s.per_seed.map(r=>`<tr><td>${r.seed}</td>${one(r.k,0)}${COLS.map(c=>one(r[c[0]])).join('')}${one(r.stability)}${one(r.cluster_cell_purity)}</tr>`).join('')}</tbody></table></div>${defs(SCORED.concat(SHAPED))}</section>`;
+const seeds=Object.keys(s.figs);
+h+=`<section class="p wide"><h2>Per seed: the behaviour clusters</h2>${KEY}<div class="gal" id="sg">${seeds.map((k,i)=>`<button type="button" data-s="${esc(s.figs[k])}" aria-pressed="${i==0}">seed ${esc(k.slice(1))}</button>`).join('')}</div>${pic(s.figs[seeds[0]],s.name+': behaviour clusters','Behaviour clusters of one seed','si')}</section></div>`;
+main.innerHTML=h;
+const sg=document.getElementById('sg'),si=document.getElementById('si');
+sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;si.src=b.dataset.s;for(const x of sg.children)x.setAttribute('aria-pressed',x==b)});}
+const lb=document.getElementById('lb'),lbb=document.getElementById('lbb'),lbt=document.getElementById('lbt'),lbc=document.getElementById('lbc'),lbf=document.getElementById('lbf');let LI=[],LK=0;
+function items(){const out=[];for(const e of main.querySelectorAll('[data-lb]')){const t=e.dataset.lb;
+if(e.id=='si')for(const b of document.querySelectorAll('#sg button'))out.push({src:b.dataset.s,t:`${t}, ${b.textContent}`,el:e});
+else out.push({src:e.getAttribute('src'),t,el:e})}return out}
+function show(i){const n=LI.length;LK=(i+n)%n;const it=LI[LK];lbt.textContent=it.t;lbc.textContent=`${LK+1} of ${n}`;lbf.innerHTML=KEY;
+lbb.innerHTML=`<img src="${esc(it.src)}" alt="${esc(it.t)}" title="Click to toggle full resolution">`;lbb.firstChild.addEventListener('click',e=>e.target.classList.toggle('full'))}
+function openLb(e){LI=items();let i=LI.findIndex(x=>x.el==e&&x.src==e.getAttribute('src'));if(i<0)i=LI.findIndex(x=>x.el==e);if(!lb.open)lb.showModal();show(Math.max(i,0));document.getElementById('lbn').focus()}
+main.addEventListener('click',e=>{const b=e.target.closest('.xb'),t=b?b.parentNode.querySelector('[data-lb]'):e.target.closest('[data-lb]');if(t)openLb(t)});
+document.getElementById('lbp').onclick=()=>show(LK-1);document.getElementById('lbn').onclick=()=>show(LK+1);document.getElementById('lbx').onclick=()=>lb.close();
+lb.addEventListener('keydown',e=>{if(e.key=='ArrowLeft'){e.preventDefault();show(LK-1)}else if(e.key=='ArrowRight'){e.preventDefault();show(LK+1)}});
+lb.addEventListener('close',()=>{lbb.innerHTML=''});
+let ORDBY='date';
+const ORDK={date:s=>s.date,old:s=>s.date,name:s=>s.name,sigma:s=>s.sigma,maps:s=>s.maps,seed:s=>s.seed};
+function ORD(){const k=ORDK[ORDBY];return [...D.sweeps].sort((a,b)=>{const x=k(a),y=k(b),c=typeof x=='number'?x-y:String(x).localeCompare(String(y));return (ORDBY=='date'?-c:c)||D.sweeps.indexOf(a)-D.sweeps.indexOf(b)})}
+function navBar(cur){const O=[['date','date, newest first'],['old','date, oldest first'],['name','name'],['sigma','internal sigma'],['maps','sensory map update'],['seed','first seed']];
+nav.innerHTML=`<a href="#overview"${cur=='overview'?' aria-current="page"':''}>All sweeps</a><label>Order sweeps by<select id="ord">${O.map(([v,l])=>`<option value="${v}"${v==ORDBY?' selected':''}>${l}</option>`).join('')}</select></label><label>Sweep<select id="swsel"><option value="">choose a sweep…</option>${ORD().map(s=>`<option value="${esc(s.id)}"${s.id==cur?' selected':''}>${esc(s.date)} · ${esc(s.name)}${s.bug?' (bug)':''}</option>`).join('')}</select></label>`;
+document.getElementById('ord').onchange=e=>{ORDBY=e.target.value;route()};
+document.getElementById('swsel').onchange=e=>{location.hash=e.target.value||'overview'};}
+function route(){if(!D)return;const id=(location.hash||'#overview').slice(1);const cur=D.sweeps.some(s=>s.id==id)?id:'overview';
+navBar(cur);
+if(cur=='overview')overview();else sweep(D.sweeps.find(s=>s.id==cur));}
+addEventListener('hashchange',route);
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;route()}).catch(e=>{main.textContent='Could not load data.json: '+e});
+}
+</script></body></html>

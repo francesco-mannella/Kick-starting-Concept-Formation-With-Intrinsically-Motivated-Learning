@@ -1,0 +1,148 @@
+#!/usr/bin/env python
+"""Behaviour clusters and what they encode, from saved recordings only; writes a sweep entry for the artifact."""
+import json
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+import behaviour_affordance as ba
+import episode_record as er
+from size_effect import cell_labels, parse_seeds
+
+FIRST = 50
+
+
+def unit(a):
+    return (a - a.mean(0)) / max(np.sqrt(a.var(0).sum()), 1e-9)
+
+
+def load(source, args, seed):
+    """Joints (episodes, steps, 5) from step 50, touch aligned to them or None, and the object parameters."""
+    if source == "lab":
+        eps = json.loads(Path(args.root, f"{args.lab}_{seed}.json").read_text())["eps"]
+        column = lambda key: np.array([e[key] for e in eps])
+        return dict(joints=column("th")[:, : args.last - FIRST + 1, :5], touch=None, ctx=column("ctx"),
+                    rot=column("rot"), rot0=column("rot0"), stretch=column("str"))
+    if source == "records":
+        z = np.load(Path(args.out, "records", f"r5s5_{seed}.npz"))
+        joints, touch = z["joints"][:, :, :5], z["touch"]
+    else:
+        z = np.load(Path(args.root, f"aff_{seed}.npz"))
+        # record step t holds the touch the recordings store one step later
+        joints, touch = z["joints"][:, FIRST - 1 : args.last], z["touch"][:, FIRST : args.last + 1]
+    return dict(joints=joints, touch=touch, **{k: z[k] for k in ("ctx", "rot", "rot0", "stretch")})
+
+
+def before_input(args, seed, d):
+    """Visual input and eye position at the last step before action; they depend on the seed, not on training."""
+    path = Path(args.inputs or "", f"aff_{seed}.npz")
+    if args.source == "lab" or not args.inputs or not path.exists():
+        return None
+    z = np.load(path)
+    assert np.allclose(z["rot"], d["rot"]) and np.allclose(z["stretch"], d["stretch"]), "inputs come from other episodes"
+    return np.c_[unit(z["visual"]), unit(z["eye"])]
+
+
+def figure(d, labels, k, path):
+    size = np.asarray(d["ctx"]) - 1
+    rot = np.unique(np.round(d["rot0"], 2), return_inverse=True)[1]
+    joints, per_cell = d["joints"], len(labels) // 9
+    order = np.argsort(-np.bincount(labels, minlength=k))
+    rows = int(np.ceil(k / 4))
+    fig = plt.figure(figsize=(11, 3.9 * rows + 0.4), layout="constrained")
+    grid = fig.subfigures(rows, 4, squeeze=False)
+    t = np.arange(joints.shape[1]) + FIRST
+    for col, c in enumerate(order):
+        m = labels == c
+        top, bottom = grid[col // 4, col % 4].subplots(2, 1, height_ratios=(1.1, 1))
+        for j in range(joints.shape[2]):
+            top.plot(t, joints[m, :, j].mean(0), label=f"joint {j + 1}")
+        top.set_ylim(-2.3, 2.3)
+        top.set_title(f"cluster {col + 1}: {m.sum()} episodes", fontsize=10)
+        top.tick_params(labelsize=7)
+        if col == 0:
+            top.legend(fontsize=6, ncol=2)
+            top.set_ylabel("joint angle (rad)", fontsize=8)
+        comp = np.array([[np.sum(m & (size == s) & (rot == r)) for r in range(3)] for s in range(3)])
+        bottom.imshow(comp, vmin=0, vmax=per_cell, cmap="Blues", aspect="auto")
+        for s in range(3):
+            for r in range(3):
+                bottom.text(r, s, comp[s, r], ha="center", va="center", fontsize=8,
+                            color="white" if comp[s, r] > per_cell / 2 else "black")
+        bottom.set_xticks(range(3), ["0", "22.5", "45"])
+        bottom.set_yticks(range(3), ["small", "medium", "large"])
+        bottom.tick_params(labelsize=7)
+        bottom.set_xlabel("rotation (deg)", fontsize=8)
+    fig.savefig(path, dpi=100)
+    plt.close(fig)
+
+
+def score(args, seed, fig_path):
+    d = load(args.source, args, seed)
+    x = ba.behaviour_features(d["joints"])
+    k, sil = ba.choose_k(x)
+    labels = ba.kmeans(x, k).labels_
+    cell = cell_labels(d["ctx"], d["rot0"])
+    onehot = np.eye(9)[cell]
+    deviation = np.c_[unit((d["rot"] - d["rot0"])[:, None]), unit(d["stretch"][:, None])]
+    predictors = {"before": before_input(args, seed, d),
+                  "touch": None if d["touch"] is None else ba.touch_profile(d["touch"], 1),
+                  "cell": onehot, "cell_dev": np.c_[onehot, deviation], "size": np.eye(3)[np.asarray(d["ctx"]) - 1],
+                  "rotation": d["rot"][:, None], "stretch": d["stretch"][:, None]}
+    row = {"k": k, "silhouette": float(sil[k]), "stability": ba.stability(x, k)}
+    row.update({f"info_{n}": None if p is None else ba.information(p, labels) for n, p in predictors.items()})
+    row.update(ba.composition(labels, cell, k))
+    row["by_k"] = {key: [] for key in ("info_before", "info_touch", "info_cell", "stability", "cluster_cell_purity")}
+    for j in ba.KS:
+        at = ba.kmeans(x, j).labels_
+        for n in ("before", "touch", "cell"):
+            row["by_k"][f"info_{n}"].append(None if predictors[n] is None else ba.information(predictors[n], at))
+        row["by_k"]["stability"].append(ba.stability(x, j))
+        row["by_k"]["cluster_cell_purity"].append(ba.composition(at, cell, j)["cluster_cell_purity"])
+    if fig_path:
+        figure(d, labels, k, fig_path)
+    return row
+
+
+def main():
+    p = er.common_parser(__doc__)
+    p.add_argument("--source", choices=("records", "aff", "lab"), default="records")
+    p.add_argument("--lab", help="Layout Lab id of the trajectory files in --root")
+    p.add_argument("--inputs", help="Folder with aff_<seed>.npz holding the input before action")
+    p.add_argument("--meta", help="Sweep gallery data.json, for date, sigma, maps and bug flag")
+    p.add_argument("--last", type=int, default=150, help="Last step of the behaviour window")
+    args = p.parse_args()
+    seeds = parse_seeds(args.seeds)
+    out = Path(args.out, "artifact", "aff")
+    (out / "f").mkdir(parents=True, exist_ok=True)
+    figs = {f"s{s}": f"f/{args.id}_s{s}.png" for s in seeds}
+    with ProcessPoolExecutor(args.parallel) as pool:
+        rows = list(pool.map(score, [args] * len(seeds), seeds, [out / figs[f"s{s}"] for s in seeds]))
+
+    def spread(values):
+        v = np.array([x for x in values if x is not None], float)
+        return [float(v.mean()), float(v.std(ddof=1) / np.sqrt(len(v)))] if len(v) == len(rows) else None
+
+    by_k = [r.pop("by_k") for r in rows]
+    scores = {key: spread([r[key] for r in rows]) for key in rows[0]}
+    at_k = {str(j): {key: spread([b[key][i] for b in by_k]) for key in by_k[0]} for i, j in enumerate(ba.KS)}
+    meta = {}
+    if args.meta:
+        sweeps = json.loads(Path(args.meta).read_text())["sweeps"]
+        meta = next(s for s in sweeps if s["id"] == args.id)
+    entry = dict(id=args.id, name=args.name, desc=args.desc, seeds=args.seeds, seed=seeds[0], reduced=args.source == "lab",
+                 episodes=len(load(args.source, args, seeds[0])["ctx"]), last=args.last,
+                 date=meta.get("date"), sigma=meta.get("sigma"), maps=meta.get("maps"), bug=meta.get("bug"),
+                 scores=scores, at_k=at_k, per_seed=[dict(seed=s, **r) for s, r in zip(seeds, rows)], figs=figs)
+    (out / "entry.json").write_text(json.dumps(entry))
+    for key, value in scores.items():
+        print(f"{key:<22}" + ("      -" if value is None else f"{value[0]:9.3f} +- {value[1]:.3f}"))
+
+
+if __name__ == "__main__":
+    main()
