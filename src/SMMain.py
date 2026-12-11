@@ -1114,7 +1114,7 @@ class Main:
                         # When the policy changes, max_match is set to the current value
                         max_match[policy_changed[:, i], i:] = controller.model_data[
                             "match_value"
-                        ][policy_changed[:, i], i:]
+                        ][policy_changed[:, i], i, None]
 
                         # ####### Dataset Filtering
                         # Select time steps when match in internal representation of touch
