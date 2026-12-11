@@ -80,6 +80,13 @@ Policy demos, policy maps, tip kinematics, map/flexibility:
     python tip_kinematics.py $COMMON --name "$NAME" --desc "$DESC"
     python map_flexibility.py $COMMON --name "$NAME" --desc "$DESC"
 
+Affordance analyses: the arm movements of the 360 perturbed episodes are sorted into movement types, scored against what the agent sees, touches and the object cell, and swapped between episodes (about 30 minutes for 10 seeds):
+
+    python behaviour_affordance.py record --root $ROOT --seeds $SEEDS --epoch $LAST --out $ROOT/analysis/aff_records --parallel 4
+    python affordance_page.py --root $ROOT/analysis/aff_records --out $ROOT/analysis --seeds $SEEDS --id $ID --source aff --parallel 2 \
+      --name "$NAME" --desc "$DESC" --date $(date +%F) --sigma <internal_sigma> --maps <adam, or 'ema <map_ema_eta>'>
+    python affordance_verify.py --dir $ROOT/analysis/aff_records --entry $ROOT/analysis/artifact/aff/entry.json
+
 ## 2. Update the artifacts and the layout lab
 
 Publish as soon as the active-stage analyses end; do not wait for the former stage or the match gain. With a detached pipeline, check for that point and publish then.
@@ -88,10 +95,11 @@ Publish as soon as the active-stage analyses end; do not wait for the former sta
 |---|---|---|
 | Tip kinematics analyses | https://claude.ai/artifact/F5Erzu7svW33S9z2am5SCW | `$ROOT/analysis/artifact/tip` |
 | Map and flexibility analyses | https://claude.ai/artifact/9Zwi48e3P7qncZMqkHYy7L | `$ROOT/analysis/artifact/map` |
+| Behaviour-first affordance measure | https://claude.ai/artifact/JuK5sukfXx2LhMku8i1jf5 | `$ROOT/analysis/artifact/aff` |
 | TopAlign · Grasp3 Layout Lab | https://claude.ai/artifact/MJV3CNrthcF3A7TuE65JGP | `$ROOT/analysis/artifact/lab` |
 | Sweep gallery | https://claude.ai/artifact/S7ZmmoKDhTxiomfJ8AT9oa | `$ROOT/analysis/artifact/gallery` |
 
-For the first two: download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> <entry.json>`, then `publish_files` in patch mode with `data.json` and the new `f/*.png`.
+For the tip, map and affordance pages: download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> <entry.json>`, then `publish_files` in patch mode with `data.json` and the new `f/*.png`.
 
 For the lab: download the live `index.html`, run
 

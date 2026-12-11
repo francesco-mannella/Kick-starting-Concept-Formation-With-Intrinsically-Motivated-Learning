@@ -40,8 +40,9 @@ def load(source, args, seed):
 
 def before_input(args, seed, d):
     """Visual input and eye position at the last step before action; they depend on the seed, not on training."""
-    path = Path(args.inputs or "", f"aff_{seed}.npz")
-    if args.source == "lab" or not args.inputs or not path.exists():
+    inputs = args.inputs or (args.root if args.source == "aff" else None)
+    path = Path(inputs or "", f"aff_{seed}.npz")
+    if args.source == "lab" or not inputs or not path.exists():
         return None
     z = np.load(path)
     assert np.allclose(z["rot"], d["rot"]) and np.allclose(z["stretch"], d["stretch"]), "inputs come from other episodes"
@@ -115,6 +116,9 @@ def main():
     p.add_argument("--lab", help="Layout Lab id of the trajectory files in --root")
     p.add_argument("--inputs", help="Folder with aff_<seed>.npz holding the input before action")
     p.add_argument("--meta", help="Sweep gallery data.json, for date, sigma, maps and bug flag")
+    p.add_argument("--date", help="Training date of the sweep (overrides --meta)")
+    p.add_argument("--sigma", type=float, help="Internal sigma of the sweep (overrides --meta)")
+    p.add_argument("--maps", help="Sensory map update of the sweep, e.g. 'adam' or 'ema 1' (overrides --meta)")
     p.add_argument("--last", type=int, default=150, help="Last step of the behaviour window")
     args = p.parse_args()
     seeds = parse_seeds(args.seeds)
@@ -137,7 +141,8 @@ def main():
         meta = next(s for s in sweeps if s["id"] == args.id)
     entry = dict(id=args.id, name=args.name, desc=args.desc, seeds=args.seeds, seed=seeds[0], reduced=args.source == "lab",
                  episodes=len(load(args.source, args, seeds[0])["ctx"]), last=args.last,
-                 date=meta.get("date"), sigma=meta.get("sigma"), maps=meta.get("maps"), bug=meta.get("bug"),
+                 date=args.date or meta.get("date"), sigma=args.sigma if args.sigma is not None else meta.get("sigma"),
+                 maps=args.maps or meta.get("maps"), bug=meta.get("bug", False),
                  scores=scores, at_k=at_k, per_seed=[dict(seed=s, **r) for s, r in zip(seeds, rows)], figs=figs)
     (out / "entry.json").write_text(json.dumps(entry))
     for key, value in scores.items():
