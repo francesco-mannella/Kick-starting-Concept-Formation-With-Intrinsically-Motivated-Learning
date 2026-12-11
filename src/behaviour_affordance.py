@@ -146,16 +146,34 @@ def first_segment(intact, onset):
     return mask
 
 
-def goal_match(main, rec, intact, mask):
-    """Match of a run's touch and proprioception against the intact run's first goal, over the intact first segment."""
+def goal_match(main, rec, intact):
+    """Match, and its touch part, of a run's touch and proprioception against the intact run's first goal at every step."""
     stime = main.params.stime
     contact = (rec["touch"] > 0).any(-1)
     contact = np.concatenate([contact, contact[:, -1:]], 1)[:, :stime]
     zeros = np.zeros_like(rec["touch_xy"])
     xy = [np.nan_to_num(rec[k], nan=1e3) for k in ("visual_xy", "touch_xy", "proprio_xy")]
-    match, _ = main.controller.computeMatchSimple(*xy, zeros, np.nan_to_num(intact["goal_xy"]), ss_contact=contact)
+    goal = np.nan_to_num(intact["goal_xy"][:, [main.params.drop_first_n_steps + main.params.policy_selection_steps]])
+    match, per_mod = main.controller.computeMatchSimple(*xy, zeros, np.broadcast_to(goal, zeros.shape), ss_contact=contact)
+    return match, per_mod[..., 1]
+
+
+def segment_stats(match, mask):
     match = np.where(mask, match, np.nan)
-    return match, np.nanmean(match, 1), np.nanmax(match, 1)
+    return np.nanmean(match, 1), np.nanmax(match, 1)
+
+
+def first_event(match, touch_match, onset, touch_th, match_th, hold=None):
+    """First step where the touch match rises and the match exceeds its value at policy start; -1 and 0 when there is none."""
+    rise = touch_match[:, onset + 1:] > touch_match[:, onset:-1] + touch_th
+    gain = match[:, onset + 1:] - match[:, [onset]]
+    if hold:
+        # as SMMain runs it: its baseline is the match itself for the first action interval and 0 afterwards
+        gain = np.where(np.arange(gain.shape[1]) < hold - 1, 0.0, match[:, onset + 1:])
+    hit = rise & (gain >= match_th)
+    found = hit.any(1)
+    t = np.where(found, hit.argmax(1) + onset + 1, -1)
+    return t, np.where(found, gain[np.arange(len(t)), hit.argmax(1)], 0.0)
 
 
 def record(root, seed, epoch, out):
@@ -164,6 +182,7 @@ def record(root, seed, epoch, out):
         return path
     main = load_main(root, seed, epoch)
     assert main.params.modalities_weights[3] == 0, "match uses the action representation"
+    assert main.params.credit_hold_steps == 0, "held events are not reproduced"
     se.PER_CELL, se.SD_ROT_DEG, se.SD_STRETCH = 40, 5.0, 0.05
     main.episode_dataset, main.obj_params_space = se.perturbed_dataset(main)
     ds, state = main.episode_dataset, main.controller.rng.get_state()
@@ -172,11 +191,22 @@ def record(root, seed, epoch, out):
 
     intact = run(main, state)
     mask = first_segment(intact, onset)
-    match, _, _ = goal_match(main, intact, intact, mask)
-    match_error = float(np.nanmax(np.abs(match - np.where(mask, intact["match"][..., 0], np.nan))))
+    match, touch_match = goal_match(main, intact, intact)
+    thresholds = main.params.touch_incr_th, main.params.match_incr_th
+    event_t, event_inc = first_event(match, touch_match, onset, *thresholds)
+    a, T = main.params.action_steps, main.params.stime
+    run_t, _ = first_event(match, touch_match, onset, *thresholds, hold=a)
+    gid = intact["goal_id"][:, onset:, 0]
+    changed = np.isfinite(gid) & (gid != gid[:, :1])
+    switch = np.where(changed.any(1), onset + changed.argmax(1), -1)
+    expected = np.where((run_t >= 0) & ((run_t // a + 1) * a < T), (run_t // a + 1) * a, -1)
+    event_error = int((switch != expected).sum())
+    rule_differs = float((run_t != event_t).mean())
+    match_error = float(np.nanmax(np.abs(np.where(mask, match - intact["match"][..., 0], np.nan))))
     own = run(main, state, np.arange(n), intact["actions"])
     replay_error = float(max(np.abs(own[k] - intact[k]).max() for k in ("joints", "touch")))
     assert replay_error == 0 and match_error < 1e-6, f"replay error {replay_error}, match error {match_error}"
+    assert event_error == 0, f"{event_error} episodes switch policy off the detected event"
 
     x = behaviour_features(intact["joints"][:, onset - 1:])
     k, sil = choose_k(x)
@@ -185,17 +215,25 @@ def record(root, seed, epoch, out):
     rng = np.random.default_rng(seed)
     donors = np.zeros((k, n), int)
     dist, mean_match, max_match = np.zeros((k, n)), np.zeros((k, n)), np.zeros((k, n))
+    replay_t, replay_inc, at_inc = np.zeros((k, n), int), np.zeros((k, n)), np.zeros((k, n))
+    series = np.zeros((k, n, T), np.float32)
     for c in range(k):
         members = np.where(labels == c)[0]
         donors[c] = [rng.choice(members[members != i]) for i in range(n)]
         rec = run(main, state, donors[c], intact["actions"])
         dist[c] = np.linalg.norm(touch_profile(rec["touch"], onset) - profile, axis=1)
-        _, mean_match[c], max_match[c] = goal_match(main, rec, intact, mask)
-    _, intact_mean, intact_max = goal_match(main, intact, intact, mask)
+        m, touch_m = goal_match(main, rec, intact)
+        series[c] = m
+        mean_match[c], max_match[c] = segment_stats(m, mask)
+        replay_t[c], replay_inc[c] = first_event(m, touch_m, onset, *thresholds)
+        at_inc[c] = np.where(event_t >= 0, m[np.arange(n), event_t] - m[:, onset], np.nan)
+    intact_mean, intact_max = segment_stats(match, mask)
 
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(path, onset=onset, labels=labels, k=k, silhouette=[sil[i] for i in KS], donors=donors, touch_dist=dist,
                         mean_match=mean_match, max_match=max_match, intact_mean_match=intact_mean, intact_max_match=intact_max,
+                        event_t=event_t, event_inc=event_inc, replay_event_t=replay_t, replay_event_inc=replay_inc,
+                        rule_differs=rule_differs, at_event_inc=at_inc, replay_match=series, intact_match=match.astype(np.float32),
                         ctx=ds.context.values, rot=ds.rotation.values, rot0=ds.rot0.values, stretch=ds.stretch.values,
                         node=np.round(intact["goal_xy"][:, onset]).astype(int) @ [10, 1],
                         **{key: intact[key] for key in ("joints", "touch", "visual", "eye", "visual_xy", "d")})
@@ -233,6 +271,16 @@ def analyse(path):
     row["match_cost"] = row["mean_match_within"] - row["mean_match_between"]
     row["max_match_cost"] = row["max_match_within"] - row["max_match_between"]
     row["intact_mean_match"] = float(z["intact_mean_match"].mean())
+    row["rule_differs"] = float(z["rule_differs"])
+    row["intact_event_rate"] = float((z["event_t"] >= 0).mean())
+    row["intact_event_inc"] = float(z["event_inc"][z["event_t"] >= 0].mean())
+    had = z["event_t"] >= 0
+    for key, v in (("event_inc", z["replay_event_inc"]), ("event_rate", (z["replay_event_t"] >= 0) * 1.0),
+                   ("at_event_inc", np.nan_to_num(z["at_event_inc"]))):
+        keep = had if key == "at_event_inc" else np.ones(n, bool)
+        row[f"{key}_within"] = float((v * within).sum(0)[keep].mean())
+        row[f"{key}_between"] = float(((v * ~within).sum(0) / (k - 1))[keep].mean())
+        row[f"{key}_lost"] = (row[f"{key}_within"] - row[f"{key}_between"]) / row[f"{key}_within"]
 
     profile = touch_profile(z["touch"], int(z["onset"]))
     unrelated = sum(np.linalg.norm(profile - p, axis=1).sum() for p in profile) / (n * (n - 1))
