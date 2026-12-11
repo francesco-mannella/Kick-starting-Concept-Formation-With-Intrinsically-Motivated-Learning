@@ -1,0 +1,285 @@
+#!/usr/bin/env python
+"""Behaviour-first affordance measure: cluster posture trajectories, score what they encode, replay actions across clusters."""
+import argparse
+import contextlib
+import io
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import adjusted_rand_score, silhouette_score
+from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+import size_effect as se
+
+KS = range(3, 13)
+TOUCH_BINS = 10
+N_NULL = 20
+
+
+def behaviour_features(joints):
+    x = (joints - joints.mean((0, 1))) / np.maximum(joints.std((0, 1)), 1e-6)
+    x = x.reshape(len(x), -1)
+    return PCA(10, random_state=0).fit_transform(x)
+
+
+def kmeans(x, k):
+    return KMeans(k, n_init=10, random_state=0).fit(x)
+
+
+def stability(x, k, n_split=20):
+    rng, out = np.random.default_rng(0), []
+    for _ in range(n_split):
+        a, b = np.array_split(rng.permutation(len(x)), 2)
+        out.append(adjusted_rand_score(kmeans(x[a], k).predict(x), kmeans(x[b], k).predict(x)))
+    return float(np.mean(out))
+
+
+def choose_k(x, ks=KS):
+    sil = {k: silhouette_score(x, kmeans(x, k).labels_) for k in ks}
+    return max(sil, key=sil.get), sil
+
+
+def information(predictor, labels, n_null=N_NULL):
+    """Cross-validated bits the predictor carries about the labels, above a permutation null, as a share of the label entropy."""
+    _, y = np.unique(labels, return_inverse=True)
+    k = y.max() + 1
+    p = np.bincount(y) / len(y)
+    h = -(p * np.log2(p)).sum()
+    x = np.asarray(predictor, float)
+    n = min(20, np.linalg.matrix_rank(x - x.mean(0)))
+    x = PCA(n, random_state=0).fit_transform(x)
+
+    def gain(y):
+        ll = 0.0
+        for tr, te in StratifiedKFold(5, shuffle=True, random_state=0).split(x, y):
+            model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(x[tr], y[tr])
+            prob = np.full((len(te), k), 1e-6)
+            prob[:, model.classes_] = np.maximum(model.predict_proba(x[te]), 1e-6)
+            ll -= np.log2(prob[np.arange(len(te)), y[te]] / prob.sum(1)).sum()
+        return h - ll / len(y)
+
+    rng = np.random.default_rng(0)
+    null = np.mean([gain(rng.permutation(y)) for _ in range(n_null)])
+    return float((gain(y) - null) / h)
+
+
+def touch_profile(touch, onset):
+    bins = np.array_split(np.arange(onset - 1, touch.shape[1]), TOUCH_BINS)
+    return np.stack([(touch[:, b] > 0).mean(1) for b in bins], 1).reshape(len(touch), -1)
+
+
+def load_main(root, seed, epoch):
+    import __main__
+
+    import box2dsim  # noqa: F401
+    from policy_stats import load
+    from SMMain import Main
+
+    __main__.Main = Main
+    name = f"parasite_{seed:03d}"
+    main, _ = load(f"{root}/{name}/simulations/{name}/storage", epoch, "data.npy")
+    main.params.motor_noise, main.epoch = 0.0, epoch
+    return main
+
+
+def run(main, state, donor=None, actions=None):
+    """Evaluate the 360 episodes; with donor, episode i receives from policy onset the actions recorded in episode donor[i]."""
+    from early_measures import evaluate_matched
+    from SMEnv import SMEnv
+
+    c, n, stime = main.controller, len(main.episode_dataset), main.params.stime
+    onset = main.params.drop_first_n_steps + main.params.policy_selection_steps
+    index, logs, step = {}, [], SMEnv.step
+
+    def hooked(env, action):
+        i = index.setdefault(env, len(index))
+        if i == len(logs):
+            logs.append([])
+        t = len(logs[i]) + 1
+        if donor is not None and t >= onset:
+            action = actions[donor[i], t - 1]
+        obs = step(env, action)
+        logs[i].append((np.array(action), np.array(obs["JOINT_POSITIONS"][:5]), np.array(obs["TOUCH_SENSORS"]),
+                        np.array(obs["VISUAL_SENSORS"]).ravel() if t == onset - 1 else None,
+                        np.array(obs["EYE_POS"]).ravel() if t == onset - 1 and "EYE_POS" in obs else None))
+        return obs
+
+    SMEnv.step = hooked
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            tr = evaluate_matched(main, c, c.stm_a.get_weights().copy(), n, state)
+    finally:
+        SMEnv.step = step
+
+    T = stime - 1
+    pad = lambda log, j: np.stack([log[min(t, len(log) - 1)][j] for t in range(T)])
+    out = dict(actions=np.stack([pad(log, 0) for log in logs]), joints=np.stack([pad(log, 1) for log in logs]),
+               touch=np.stack([pad(log, 2) for log in logs]).astype(np.float32))
+    out["visual"] = np.stack([log[onset - 2][3] for log in logs]).astype(np.float32)
+    out["eye"] = np.stack([log[onset - 2][4] if log[onset - 2][4] is not None else np.zeros(2) for log in logs])
+    cols = {"touch_xy": ["touch_x", "touch_y"], "proprio_xy": ["proprio_x", "proprio_y"], "visual_xy": ["visual_x", "visual_y"],
+            "goal_xy": ["prototype_x", "prototype_y"], "match": ["match"], "goal_id": ["goal_id"]}
+    for key, names in cols.items():
+        out[key] = np.full((n, stime, len(names)), np.nan)
+    out["d"] = np.zeros((n, se.WINDOW, 5))
+    for ep, g in tr.groupby("episode_id"):
+        for key, names in cols.items():
+            out[key][ep, g.index.values] = g[names].values
+        out["d"][ep] = g[["d1", "d2", "d3", "d4", "d5"]].values[: se.WINDOW]
+    return out
+
+
+def first_segment(intact, onset):
+    gid = intact["goal_id"][..., 0]
+    mask = np.zeros(gid.shape, bool)
+    for i, g in enumerate(gid):
+        for t in range(onset, len(g)):
+            if g[t] != g[onset]:
+                break
+            mask[i, t] = True
+    return mask
+
+
+def goal_match(main, rec, intact, mask):
+    """Match of a run's touch and proprioception against the intact run's first goal, over the intact first segment."""
+    stime = main.params.stime
+    contact = (rec["touch"] > 0).any(-1)
+    contact = np.concatenate([contact, contact[:, -1:]], 1)[:, :stime]
+    zeros = np.zeros_like(rec["touch_xy"])
+    xy = [np.nan_to_num(rec[k], nan=1e3) for k in ("visual_xy", "touch_xy", "proprio_xy")]
+    match, _ = main.controller.computeMatchSimple(*xy, zeros, np.nan_to_num(intact["goal_xy"]), ss_contact=contact)
+    match = np.where(mask, match, np.nan)
+    return match, np.nanmean(match, 1), np.nanmax(match, 1)
+
+
+def record(root, seed, epoch, out):
+    path = Path(out) / f"aff_{seed}.npz"
+    if path.exists():
+        return path
+    main = load_main(root, seed, epoch)
+    assert main.params.modalities_weights[3] == 0, "match uses the action representation"
+    se.PER_CELL, se.SD_ROT_DEG, se.SD_STRETCH = 40, 5.0, 0.05
+    main.episode_dataset, main.obj_params_space = se.perturbed_dataset(main)
+    ds, state = main.episode_dataset, main.controller.rng.get_state()
+    onset = main.params.drop_first_n_steps + main.params.policy_selection_steps
+    n = len(ds)
+
+    intact = run(main, state)
+    mask = first_segment(intact, onset)
+    match, _, _ = goal_match(main, intact, intact, mask)
+    match_error = float(np.nanmax(np.abs(match - np.where(mask, intact["match"][..., 0], np.nan))))
+    own = run(main, state, np.arange(n), intact["actions"])
+    replay_error = float(max(np.abs(own[k] - intact[k]).max() for k in ("joints", "touch")))
+    assert replay_error == 0 and match_error < 1e-6, f"replay error {replay_error}, match error {match_error}"
+
+    x = behaviour_features(intact["joints"][:, onset - 1:])
+    k, sil = choose_k(x)
+    labels = kmeans(x, k).labels_
+    profile = touch_profile(intact["touch"], onset)
+    rng = np.random.default_rng(seed)
+    donors = np.zeros((k, n), int)
+    dist, mean_match, max_match = np.zeros((k, n)), np.zeros((k, n)), np.zeros((k, n))
+    for c in range(k):
+        members = np.where(labels == c)[0]
+        donors[c] = [rng.choice(members[members != i]) for i in range(n)]
+        rec = run(main, state, donors[c], intact["actions"])
+        dist[c] = np.linalg.norm(touch_profile(rec["touch"], onset) - profile, axis=1)
+        _, mean_match[c], max_match[c] = goal_match(main, rec, intact, mask)
+    _, intact_mean, intact_max = goal_match(main, intact, intact, mask)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, onset=onset, labels=labels, k=k, silhouette=[sil[i] for i in KS], donors=donors, touch_dist=dist,
+                        mean_match=mean_match, max_match=max_match, intact_mean_match=intact_mean, intact_max_match=intact_max,
+                        ctx=ds.context.values, rot=ds.rotation.values, rot0=ds.rot0.values, stretch=ds.stretch.values,
+                        node=np.round(intact["goal_xy"][:, onset]).astype(int) @ [10, 1],
+                        **{key: intact[key] for key in ("joints", "touch", "visual", "eye", "visual_xy", "d")})
+    return path
+
+
+def predictors(z):
+    cell = se.cell_labels(z["ctx"], z["rot0"])
+    onehot = np.eye(9)[cell]
+    size = np.eye(3)[np.asarray(z["ctx"]) - 1]
+    unit = lambda a: (a - a.mean(0)) / max(np.sqrt(a.var(0).sum()), 1e-9)
+    deviation = np.c_[unit((z["rot"] - z["rot0"])[:, None]), unit(z["stretch"][:, None])]
+    before = np.c_[unit(z["visual"]), unit(z["joints"][:, int(z["onset"]) - 2]), unit(z["eye"])]
+    return {"before": before, "touch": touch_profile(z["touch"], int(z["onset"])), "cell": onehot,
+            "cell_dev": np.c_[onehot, deviation], "size": size, "rotation": z["rot"][:, None], "stretch": z["stretch"][:, None],
+            "visual_node": z["visual_xy"][:, int(z["onset"])]}
+
+
+def analyse(path):
+    z = dict(np.load(path))
+    k, labels, n = int(z["k"]), z["labels"], len(z["labels"])
+    x = behaviour_features(z["joints"][:, int(z["onset"]) - 1:])
+    pred = predictors(z)
+    row = {"k": k, "silhouette": float(max(z["silhouette"])), "stability": stability(x, k)}
+    row.update({f"info_{name}": information(p, labels) for name, p in pred.items()})
+    for name in ("before", "touch", "cell"):
+        row[f"allk_{name}"] = [information(pred[name], kmeans(x, j).labels_, 5) for j in KS]
+    row["allk_stability"] = [stability(x, j) for j in KS]
+
+    within = np.arange(k)[:, None] == labels[None]
+    for key in ("touch_dist", "mean_match", "max_match"):
+        row[f"{key}_within"] = float((z[key] * within).sum(0).mean())
+        row[f"{key}_between"] = float(((z[key] * ~within).sum(0) / (k - 1)).mean())
+    row["touch_cost"] = row["touch_dist_between"] - row["touch_dist_within"]
+    row["match_cost"] = row["mean_match_within"] - row["mean_match_between"]
+    row["max_match_cost"] = row["max_match_within"] - row["max_match_between"]
+    row["intact_mean_match"] = float(z["intact_mean_match"].mean())
+
+    profile = touch_profile(z["touch"], int(z["onset"]))
+    unrelated = sum(np.linalg.norm(profile - p, axis=1).sum() for p in profile) / (n * (n - 1))
+    for name in ("within", "between"):
+        row[f"touch_kept_{name}"] = float(1 - row[f"touch_dist_{name}"] / unrelated)
+    row["touch_cost_norm"] = row["touch_kept_within"] - row["touch_kept_between"]
+    row["max_match_cost_norm"] = row["max_match_cost"] / row["max_match_within"]
+
+    own = labels, np.arange(n)
+    works = (z["touch_dist"] <= np.median(z["touch_dist"][own])) & (z["mean_match"] >= z["mean_match"][own][None] - 0.05)
+    row["other_works"] = float((works & ~within).sum() / (~within).sum())
+    cell = se.cell_labels(z["ctx"], z["rot0"])
+    comp = np.array([[((labels == c) & (cell == j)).sum() for j in range(9)] for c in range(k)])
+    share = comp / comp.sum(1, keepdims=True)
+    row["cluster_cell_purity"] = float(comp.max(1).sum() / n)
+    row["cells_per_cluster"] = float(np.mean(np.exp(-np.sum(share * np.log(np.where(share > 0, share, 1)), 1))))
+    share = comp / comp.sum(0, keepdims=True)
+    row["clusters_per_cell"] = float(np.mean(np.exp(-np.sum(share * np.log(np.where(share > 0, share, 1)), 0))))
+    return row
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("step", choices=("record", "analyse"))
+    p.add_argument("--root", help="Sweep root with parasite_NNN run folders")
+    p.add_argument("--out", required=True)
+    p.add_argument("--seeds", default="100-109")
+    p.add_argument("--epoch", type=int, default=1499)
+    p.add_argument("--parallel", type=int, default=5)
+    args = p.parse_args()
+    lo, hi = map(int, args.seeds.split("-"))
+    seeds = range(lo, hi + 1)
+    with ProcessPoolExecutor(args.parallel, max_tasks_per_child=1) as pool:
+        if args.step == "record":
+            jobs = [pool.submit(record, args.root, s, args.epoch, args.out) for s in seeds]
+            for job in jobs:
+                print(job.result(), flush=True)
+        else:
+            import json
+
+            rows = list(pool.map(analyse, [Path(args.out) / f"aff_{s}.npz" for s in seeds]))
+            Path(args.out, "summary.json").write_text(json.dumps(dict(zip(map(str, seeds), rows)), indent=1))
+            for key, value in rows[0].items():
+                if not isinstance(value, list):
+                    v = np.array([r[key] for r in rows])
+                    print(f"{key:<22}{v.mean():9.3f} +- {v.std(ddof=1) / np.sqrt(len(v)):.3f}")
+
+
+if __name__ == "__main__":
+    main()
