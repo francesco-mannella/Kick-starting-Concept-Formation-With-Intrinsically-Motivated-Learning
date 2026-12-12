@@ -127,9 +127,9 @@ Draw Figs 5 and 6 as soon as this stage ends, so the viewer shows them without w
 
     python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6
 
-`launch_fig567.py` also draws every figure when a stage ends, so Figs 7 and 8 are empty until the match gain has run: say so if asked.
+Figs 5, 6 and 7 have three panels: alignment, success, and the fraction of the gain lost with a donor of another type multiplied by the fraction of episodes with an event, so a seed without events scores 0 (from the match gain step). `launch_fig567.py` also draws every figure when a stage ends, so the third panel of Figs 5-7 and all of Fig 8 are empty until the match gain has run: say so if asked.
 
-Then the match gain at the event from the saved checkpoints: each run is evaluated with its own movements, with a donor of the same type and with a donor of another type (about 2 minutes per run, checkpoint and controller; the active stage has two controllers, agent and yoked; set `--parallel` to the free cores and memory). Redraw with Figs 7 (proper gain, the gain with the own movements) and 8 (improper gain, the gain with a donor of another type):
+Then the match gain at the event from the saved checkpoints: each run is evaluated with its own movements, with a donor of the same type and with a donor of another type (about 2 minutes per run, checkpoint and controller; the active stage has two controllers, agent and yoked; set `--parallel` to the free cores and memory). Redraw Figs 5-7 (third panel: fraction of the gain lost) and 8 (proper gain, improper gain with a donor of another type):
 
     python gain_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
     python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8

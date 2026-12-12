@@ -12,19 +12,17 @@ import matplotlib.pyplot as plt
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e5e4e0"
 COLORS = {"agent": "#2a78d6", "parasite": "#eb6834", "former parasite": "#1baf7a"}
 
+WEIGHTED_LOST = "eval_gain_lost_weighted"
+
 PANELS = [
     ("Internal alignment", "grid_comp_mean", None),
     ("Success rate", "eval_episode_success_rate", (0, 1)),
-    ("MI score context-policy", "mi_score_context_policy", None),
-    ("MI score context-touch", "mi_score_context_touch", None),
+    ("Fraction of the gain lost with another type\n× fraction of episodes with an event", WEIGHTED_LOST, None),
 ]
 
 GAIN_PANELS = {
-    7: [[("Proper gain: gain with own movements", "eval_gain_own", None),
-         ("Share of episodes with an event", "eval_gain_events", (0, 1))]],
-    8: [[("Improper gain: gain with a donor of another type", "eval_gain_other", None),
-         ("Gain with a donor of the same type", "eval_gain_same", None),
-         ("Share of the gain lost with another type", "eval_gain_lost", (-0.2, 1.1))]],
+    8: [[("Proper gain: gain with own movements", "eval_gain_own", None),
+         ("Improper gain: gain with a donor of another type", "eval_gain_other", None)]],
 }
 
 FIGURES = {
@@ -39,17 +37,27 @@ FIGURES = {
 }
 
 
-def series(con, group, key):
+def wide_table(con, group, key):
     df = pd.read_sql(
         "SELECT r.name, m.step, m.value FROM metrics m JOIN runs r ON r.id = m.run_id"
         " WHERE r.grp = ? AND m.key = ?",
         con,
         params=(group, key),
     )
-    if df.empty:
-        return pd.Series(dtype=float), pd.Series(dtype=float), 0
     df["seed"] = df["name"].str[-3:].astype(int)
-    wide = df.pivot(index="step", columns="seed", values="value")
+    return df.pivot(index="step", columns="seed", values="value")
+
+
+def series(con, group, key):
+    if key.startswith(WEIGHTED_LOST):
+        # a seed without events has no gain to lose: it scores 0 instead of being left out
+        suffix = key[len(WEIGHTED_LOST):]
+        events = wide_table(con, group, "eval_gain_events" + suffix)
+        wide = wide_table(con, group, "eval_gain_lost" + suffix).reindex_like(events).fillna(0) * events
+    else:
+        wide = wide_table(con, group, key)
+    if wide.empty:
+        return pd.Series(dtype=float), pd.Series(dtype=float), 0
     return wide.mean(axis=1), wide.std(axis=1), wide.shape[1]
 
 
@@ -92,37 +100,43 @@ def make_figure(con, number, out_dir, table, tops):
     rows = panel_rows(number)
     columns = len(rows[0])
     fig, axes = plt.subplots(len(rows), columns, figsize=(max(4 * columns, 8), 3.8 * len(rows)), facecolor=SURFACE, squeeze=False)
-    handles, nseeds, xmax = {}, set(), [1]
+    handles, nseeds, xmax = {}, {}, [1]
     for ax, (title, key, ylim) in zip(axes.ravel(), [p for row in rows for p in row]):
         style(ax)
         ax.set_title(title, color=INK, fontsize=11, loc="left")
         ax.set_xlabel("Epoch", color=INK2, fontsize=9)
-        local = 0
+        local, low = 0, 0
         for label, group, suffix in FIGURES[number]:
             name = "parasite" if suffix else label
             mean, sd, n = series(con, group, key + suffix)
             if mean.empty:
                 ax.text(0.5, 0.5, "not logged in these runs", transform=ax.transAxes, ha="center", color=INK2, fontsize=9)
                 continue
-            nseeds.add(n)
+            nseeds[name] = min(nseeds.get(name, n), n)
             local = max(local, (mean + sd.fillna(0)).max())
+            low = min(low, (mean - sd.fillna(0)).min())
             xmax[0] = max(xmax[0], mean.index.max())
             color = COLORS[name]
             ax.fill_between(mean.index, mean - sd, mean + sd, color=color, alpha=0.16,
                             linewidth=0)
-            (line,) = ax.plot(mean.index, mean, color=color, linewidth=1.8, label=name)
+            (line,) = ax.plot(mean.index, mean, color=color, linewidth=1.8, label=name,
+                              marker="o" if len(mean) < 20 else None, markersize=3)
             handles[name] = line
             for step, m, s in zip(mean.index, mean, sd):
-                table.append((number, title, name, step, m, s, n))
+                table.append((number, title.replace("\n", " "), name, step, m, s, n))
         ax.set_xlim(0, xmax[0] if number in GAIN_PANELS else 1500)
         if ylim:
             ax.set_ylim(*ylim)
         else:
-            ax.set_ylim(0, (tops.get(key) or local or 1) * 1.02)
+            ax.set_ylim(low * 1.02, (tops.get(key) or local or 1) * 1.02)
     fig.legend(handles.values(), handles.keys(), loc="upper right", ncol=len(handles),
                frameon=False, labelcolor=INK, fontsize=10, bbox_to_anchor=(0.995, 1 + 0.02 / len(rows)))
-    fig.text(0.005, 0.01, f"Mean and standard deviation over {max(nseeds)} replications.",
-             color=INK2, fontsize=8)
+    counts = set(nseeds.values())
+    note = f"{counts.pop()} replications" if len(counts) == 1 else \
+        "replications (fewest in any panel): " + ", ".join(f"{name} {n}" for name, n in nseeds.items())
+    if any(key == WEIGHTED_LOST for row in rows for _, key, _ in row):
+        note += "; a seed without events scores 0 in the gain lost"
+    fig.text(0.005, 0.01, f"Mean and standard deviation over {note}.", color=INK2, fontsize=8)
     fig.tight_layout(rect=(0, 0.04 / len(rows), 1, 1 - 0.03 / len(rows)))
     path = out_dir / f"fig{number}.png"
     fig.savefig(path, dpi=200, facecolor=SURFACE)
