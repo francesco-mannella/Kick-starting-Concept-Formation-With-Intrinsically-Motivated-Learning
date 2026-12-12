@@ -1130,10 +1130,14 @@ class Main:
 
                         # Select only timesteps where match increases *globally*
                         # over a certain threshold
-                        mmask[
-                            controller.model_data["match_value"][:, i] - max_match[:, i]
-                            < self.params.match_incr_th
-                        ] = 0
+                        m_now = controller.model_data["match_value"][:, i]
+                        if self.params.match_incr_inv > 0:
+                            # threshold inversely proportional to the match at the event
+                            with np.errstate(divide="ignore"):
+                                incr_th = np.where(m_now > 0, self.params.match_incr_inv / m_now, np.inf)
+                        else:
+                            incr_th = self.params.match_incr_th
+                        mmask[m_now - max_match[:, i] < incr_th] = 0
 
                         if self.params.credit_hold_steps > 0:
                             onset[:, i] = mmask

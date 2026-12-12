@@ -110,6 +110,7 @@ class Parameters(ParameterManager):
         sal_kappa=0.5,
         sal_temp=0.05,
         match_incr_th=0.001,
+        match_incr_inv=0.0,
         cum_match_stop_th=1.0,
         predict_lr=0.05,
         epochs=1000,
@@ -251,6 +252,7 @@ class Parameters(ParameterManager):
         self.sal_kappa = sal_kappa
         self.sal_temp = sal_temp
         self.match_incr_th = match_incr_th
+        self.match_incr_inv = match_incr_inv
         self.cum_match_stop_th = cum_match_stop_th
         self.predict_lr = predict_lr
         self.epochs = epochs

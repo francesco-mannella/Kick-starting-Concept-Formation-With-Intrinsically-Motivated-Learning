@@ -163,17 +163,25 @@ def segment_stats(match, mask):
     return np.nanmean(match, 1), np.nanmax(match, 1)
 
 
-def first_event(match, touch_match, onset, touch_th, match_th, hold=None):
+def first_event(match, touch_match, onset, touch_th, match_th, hold=None, inv=0.0):
     """First step where the touch match rises and the match exceeds its value at policy start; -1 and 0 when there is none."""
     rise = touch_match[:, onset + 1:] > touch_match[:, onset:-1] + touch_th
     gain = match[:, onset + 1:] - match[:, [onset]]
     if hold:
         # as SMMain runs it: its baseline is the match itself for the first action interval and 0 afterwards
         gain = np.where(np.arange(gain.shape[1]) < hold - 1, 0.0, match[:, onset + 1:])
+    if inv > 0:
+        with np.errstate(divide="ignore"):
+            match_th = np.where(match[:, onset + 1:] > 0, inv / match[:, onset + 1:], np.inf)
     hit = rise & (gain >= match_th)
     found = hit.any(1)
     t = np.where(found, hit.argmax(1) + onset + 1, -1)
     return t, np.where(found, gain[np.arange(len(t)), hit.argmax(1)], 0.0)
+
+
+def match_inv(main):
+    # runs trained before match_incr_inv existed have no such parameter
+    return getattr(main.params, "match_incr_inv", 0.0)
 
 
 def switch_errors(intact, event_t, onset, a, T):
@@ -206,7 +214,7 @@ def swap_gains(main, controller, k=8, seed=0):
     n, state = len(main.episode_dataset), controller.rng.get_state()
     intact = run(main, state, controller=controller)
     match, touch_match = goal_match(main, intact, intact, controller)
-    event_t, event_inc = first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th)
+    event_t, event_inc = first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th, inv=match_inv(main))
     labels = kmeans(behaviour_features(intact["joints"][:, onset - 1:]), k).labels_
     same, other = draw_donors(labels, np.random.default_rng(seed))
     valid = (event_t >= 0) & (np.bincount(labels)[labels] > 1)
@@ -227,7 +235,7 @@ def early_movement(main, controller, k=8, seed=0):
     onset = main.params.drop_first_n_steps + main.params.policy_selection_steps
     intact = run(main, controller.rng.get_state(), controller=controller)
     match, touch_match = goal_match(main, intact, intact, controller)
-    event_t, _ = first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th)
+    event_t, _ = first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th, inv=match_inv(main))
     share = np.bincount(kmeans(behaviour_features(intact["joints"][:, onset - 1:]), k).labels_) / len(event_t)
     share = share[share > 0]
     return dict(early_movement_size=float(np.abs(np.diff(intact["joints"][:, onset:], axis=1)).sum((1, 2)).mean()),
@@ -253,7 +261,7 @@ def record(root, seed, epoch, out, rule="fixed"):
     mask = first_segment(intact, onset)
     match, touch_match = goal_match(main, intact, intact)
     thresholds = main.params.touch_incr_th, main.params.match_incr_th
-    event_t, event_inc = first_event(match, touch_match, onset, *thresholds)
+    event_t, event_inc = first_event(match, touch_match, onset, *thresholds, inv=match_inv(main))
     a, T = main.params.action_steps, main.params.stime
     run_t = event_t if rule == "fixed" else first_event(match, touch_match, onset, *thresholds, hold=a)[0]
     event_error = switch_errors(intact, run_t, onset, a, T)
