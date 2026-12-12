@@ -353,6 +353,9 @@ class SMController:
     def choose_policy(self, v_pt, v_rt, ss_rt, p_rt, goal_activation, t):
 
         v_rt_w = self.predict.spread(v_rt)
+        if self.params.goal_uniform_fallback:
+            # with no predicted competence on any candidate the goal would be the all-zero vector (winner node 0)
+            v_rt_w = np.where(v_rt_w.sum(axis=1, keepdims=True) == 0, 1.0, v_rt_w)
         v_rt_w_sum = v_rt_w.sum(axis=1)
         v_rt = (v_rt * v_rt_w).sum(axis=1) / np.where(v_rt_w_sum != 0, v_rt_w_sum, 1)
         goals_out = v_rt  # TEST: Visual modality only
