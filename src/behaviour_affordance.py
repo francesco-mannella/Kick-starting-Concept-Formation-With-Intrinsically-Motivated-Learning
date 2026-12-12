@@ -211,12 +211,29 @@ def swap_gains(main, controller, k=8, seed=0):
     same, other = draw_donors(labels, np.random.default_rng(seed))
     valid = (event_t >= 0) & (np.bincount(labels)[labels] > 1)
     out = dict(gain_own=event_inc[valid].mean(), gain_events=(event_t >= 0).mean(), gain_types=len(np.unique(labels)),
-               gain_rule_errors=switch_errors(intact, event_t, onset, a, T))
+               gain_rule_errors=switch_errors(intact, event_t, onset, a, T),
+               movement_size=np.abs(np.diff(intact["joints"][:, onset:], axis=1)).sum((1, 2)).mean())
+    share = np.bincount(labels) / n
+    out["movement_types"] = np.exp(-(share[share > 0] * np.log(share[share > 0])).sum())
     for name, donors in (("same", same), ("other", other)):
         m, _ = goal_match(main, run(main, state, donors, intact["actions"], controller), intact, controller)
         out[f"gain_{name}"] = (m[np.arange(n), event_t] - m[:, onset])[valid].mean()
     out["gain_lost"] = (out["gain_same"] - out["gain_other"]) / out["gain_own"]
     return {key: float(v) for key, v in out.items()}
+
+
+def early_movement(main, controller, k=8, seed=0):
+    """Movement size, effective number of movement types, fraction of steps in contact and fraction of episodes with an event of the controller's own episodes."""
+    onset = main.params.drop_first_n_steps + main.params.policy_selection_steps
+    intact = run(main, controller.rng.get_state(), controller=controller)
+    match, touch_match = goal_match(main, intact, intact, controller)
+    event_t, _ = first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th)
+    share = np.bincount(kmeans(behaviour_features(intact["joints"][:, onset - 1:]), k).labels_) / len(event_t)
+    share = share[share > 0]
+    return dict(early_movement_size=float(np.abs(np.diff(intact["joints"][:, onset:], axis=1)).sum((1, 2)).mean()),
+                early_movement_types=float(np.exp(-(share * np.log(share)).sum())),
+                early_contact=float((intact["touch"][:, onset:] > 0).any(-1).mean()),
+                early_events=float((event_t >= 0).mean()))
 
 
 def record(root, seed, epoch, out, rule="fixed"):

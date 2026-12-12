@@ -21,8 +21,8 @@ PANELS = [
 ]
 
 GAIN_PANELS = {
-    8: [[("Proper gain: gain with own movements", "eval_gain_own", None),
-         ("Improper gain: gain with a donor of another type", "eval_gain_other", None)]],
+    8: [[("Movement types: effective number\nof the 8 types, exp(entropy)", "eval_movement_types", None),
+         ("Movement size (rad): summed rotation\nof the 5 joints per episode", "eval_movement_size", None)]],
 }
 
 FIGURES = {
@@ -137,7 +137,8 @@ def make_figure(con, number, out_dir, table, tops):
     if any(key == WEIGHTED_LOST for row in rows for _, key, _ in row):
         note += "; a seed without events scores 0 in the gain lost"
     fig.text(0.005, 0.01, f"Mean and standard deviation over {note}.", color=INK2, fontsize=8)
-    fig.tight_layout(rect=(0, 0.04 / len(rows), 1, 1 - 0.03 / len(rows)))
+    top = 0.08 if any("\n" in title for row in rows for title, _, _ in row) else 0.03
+    fig.tight_layout(rect=(0, 0.04 / len(rows), 1, 1 - top / len(rows)))
     path = out_dir / f"fig{number}.png"
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)
@@ -163,7 +164,7 @@ if __name__ == "__main__":
     if "agent" in groups and not groups & {"parasite", "former"}:
         FIGURES[7] = FIGURES[8] = [("agent", "agent", "")]
     for number in GAIN_PANELS:
-        key = "eval_gain_own"
+        key = "eval_movement_size"
         FIGURES[number] = [(name, group, suffix) for name, group, suffix in FIGURES[number]
                            if con.execute("SELECT COUNT(*) FROM metrics m JOIN runs r ON r.id = m.run_id WHERE r.grp = ? AND m.key = ?",
                                           (group, key + suffix)).fetchone()[0]] or FIGURES[number]

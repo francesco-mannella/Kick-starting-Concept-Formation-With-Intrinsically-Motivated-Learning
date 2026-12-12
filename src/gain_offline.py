@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Compute the match gain at the event with own movements and with donors of the same and of another type from saved checkpoints; add it to runs.db under the training keys."""
+"""Compute the match gain at the event with own movements and with donors of the same and of another type, and the number and size of the movements, from saved checkpoints; add it to runs.db under the training keys. With --early, only the movement and contact values of the first epochs (eval_early_* keys)."""
 import argparse
 import contextlib
 import io
@@ -15,7 +15,7 @@ import size_effect as se
 from size_effect import parse_seeds
 
 
-def compute(root, name, epoch, k, per_cell):
+def compute(root, name, epoch, k, per_cell, measure="swap_gains"):
     import __main__
 
     import box2dsim  # noqa: F401
@@ -36,7 +36,7 @@ def compute(root, name, epoch, k, per_cell):
     metrics = {}
     for suffix, controller in controllers.items():
         with contextlib.redirect_stdout(io.StringIO()):
-            gains = ba.swap_gains(main, controller, k)
+            gains = getattr(ba, measure)(main, controller, k)
         metrics.update({f"eval_{key}{suffix}": v for key, v in gains.items()})
     return name, epoch, metrics
 
@@ -49,13 +49,17 @@ def main():
     p.add_argument("--types", type=int, default=8, help="Number of movement types")
     p.add_argument("--per-cell", type=int, default=40, help="Perturbed episodes per size x rotation cell")
     p.add_argument("--parallel", type=int, default=4)
+    p.add_argument("--early", type=int, default=0, help="Instead, the early movement values every --every epochs up to this epoch")
     a = p.parse_args()
     jobs = []
     for stage in ("parasite", "former"):
         for seed in parse_seeds(a.seeds):
             name = f"{stage}_{seed:03d}"
             found = sorted(int(d.parent.name) for d in er.storage(a.root, 0, name).glob("*/main.dump.npy"))
-            jobs += [(a.root, name, e, a.types, a.per_cell) for e in found if e % a.every == 0 or e == found[-1]]
+            if a.early:
+                jobs += [(a.root, name, e, a.types, a.per_cell, "early_movement") for e in found if e % a.every == 0 and e <= a.early]
+            else:
+                jobs += [(a.root, name, e, a.types, a.per_cell) for e in found if e % a.every == 0 or e == found[-1]]
     con = localwandb.connect(Path(a.root, "runs.db"))
     with ProcessPoolExecutor(a.parallel, max_tasks_per_child=1) as pool:
         for name, epoch, metrics in pool.map(compute, *zip(*jobs)):
