@@ -997,6 +997,10 @@ class Main:
         matches = np.zeros((batch_size, self.params.stime), dtype=bool)
         policy_changed = np.zeros((batch_size, self.params.stime), dtype=bool)
         bsize = batch_size * self.params.action_steps
+        match_inv = self.params.match_incr_inv
+        if self.params.match_incr_inv_comp:
+            # scaled by global competence: near the constant threshold until the agent is competent
+            match_inv *= controller.getCompetenceGrid().mean()
 
         visual_activation = np.zeros((batch_size, self.params.stime))
         goal_activation = np.zeros((batch_size, self.params.stime))
@@ -1131,10 +1135,10 @@ class Main:
                         # Select only timesteps where match increases *globally*
                         # over a certain threshold
                         m_now = controller.model_data["match_value"][:, i]
-                        if self.params.match_incr_inv > 0:
+                        if match_inv > 0:
                             # threshold inversely proportional to the match at the event
                             with np.errstate(divide="ignore"):
-                                incr_th = np.where(m_now > 0, self.params.match_incr_inv / m_now, np.inf)
+                                incr_th = np.where(m_now > 0, np.maximum(self.params.match_incr_th, match_inv / m_now), np.inf)
                         else:
                             incr_th = self.params.match_incr_th
                         mmask[m_now - max_match[:, i] < incr_th] = 0
