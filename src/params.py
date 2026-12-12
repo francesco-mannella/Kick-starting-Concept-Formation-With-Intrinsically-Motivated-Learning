@@ -112,7 +112,7 @@ class Parameters(ParameterManager):
         match_incr_th=0.001,
         match_incr_inv=0.0,
         match_incr_inv_comp=False,
-        goal_uniform_fallback=False,
+        goal_uniform_fallback=True,
         cum_match_stop_th=1.0,
         predict_lr=0.05,
         epochs=1000,
