@@ -226,6 +226,9 @@ def swap_gains(main, controller, k=8, seed=0):
                movement_size=np.abs(np.diff(intact["joints"][:, onset:], axis=1)).sum((1, 2)).mean())
     share = np.bincount(labels) / n
     out["movement_types"] = np.exp(-(share[share > 0] * np.log(share[share > 0])).sum())
+    # the early-learning values of the same episodes, so the early pass can skip this checkpoint
+    out.update(early_movement_size=out["movement_size"], early_movement_types=out["movement_types"], early_events=out["gain_events"],
+               early_contact=(intact["touch"][:, onset:] > 0).any(-1).mean())
     for name, donors in (("same", same), ("other", other)):
         m, _ = goal_match(main, run(main, state, donors, intact["actions"], controller), intact, controller)
         out[f"gain_{name}"] = (m[np.arange(n), event_t] - m[:, onset])[valid].mean()

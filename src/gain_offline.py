@@ -50,9 +50,12 @@ def main():
     p.add_argument("--per-cell", type=int, default=40, help="Perturbed episodes per size x rotation cell")
     p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--early", type=int, default=0, help="Instead, the early movement values every --every epochs up to this epoch")
+    p.add_argument("--stages", nargs="+", default=["parasite", "former"])
+    p.add_argument("--skip-done", action="store_true", help="Skip checkpoints whose values are already in runs.db")
     a = p.parse_args()
+    con = localwandb.connect(Path(a.root, "runs.db"))
     jobs = []
-    for stage in ("parasite", "former"):
+    for stage in a.stages:
         for seed in parse_seeds(a.seeds):
             name = f"{stage}_{seed:03d}"
             found = sorted(int(d.parent.name) for d in er.storage(a.root, 0, name).glob("*/main.dump.npy"))
@@ -60,7 +63,12 @@ def main():
                 jobs += [(a.root, name, e, a.types, a.per_cell, "early_movement") for e in found if e % a.every == 0 and e <= a.early]
             else:
                 jobs += [(a.root, name, e, a.types, a.per_cell) for e in found if e % a.every == 0 or e == found[-1]]
-    con = localwandb.connect(Path(a.root, "runs.db"))
+    if a.skip_done:
+        key = "eval_early_contact" if a.early else "eval_gain_own"
+        done = set(con.execute("SELECT r.name, m.step FROM metrics m JOIN runs r ON r.id = m.run_id WHERE m.key = ?", (key,)))
+        jobs = [j for j in jobs if (j[1], j[2]) not in done]
+    if not jobs:
+        return
     with ProcessPoolExecutor(a.parallel, max_tasks_per_child=1) as pool:
         for name, epoch, metrics in pool.map(compute, *zip(*jobs)):
             run_id = con.execute("SELECT max(id) FROM runs WHERE name = ?", (name,)).fetchone()[0]

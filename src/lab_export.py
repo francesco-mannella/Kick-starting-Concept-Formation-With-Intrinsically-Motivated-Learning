@@ -1,7 +1,5 @@
 #!/usr/bin/env python
 """Export episode trajectories for the Grasp3 Layout Lab and register the sweep in its index.html."""
-import contextlib
-import io
 import json
 from datetime import date
 from pathlib import Path
@@ -13,23 +11,15 @@ from size_effect import parse_seeds
 from touch_layout import inner_slices
 
 
-def glyphs(main):
-    from early_measures import node_postures
+def glyphs(main, wfile):
+    from SMGraphs import GraphManager
 
-    # list entry k is drawn in column k % 10, row k // 10; weight column n belongs to node (n // 10, n % 10)
-    nodes = [(k % 10) * 10 + k // 10 for k in range(100)]
-    with contextlib.redirect_stdout(io.StringIO()):
-        postures = node_postures(main, main.controller, [50], nodes)[:, 0]
-    out = []
-    for k, q in enumerate(postures):
-        base = np.array([k % 10, k // 10 + .5])
-        fingers = []
-        for i, j in ((3, 6), (5, 4)):
-            mid = base + .32 * np.array([np.cos(q[i]), np.sin(q[i])])
-            fingers.append((mid, mid + .35 * np.array([np.cos(q[i] + q[j]), np.sin(q[i] + q[j])])))
-        (m1, t1), (m2, t2) = fingers
-        out.append(np.round(np.concatenate([t1, m1, base, m2, t2]), 3).tolist())
-    return out
+    # as GraphManager.proprio_map: the gripper of each node's proprio prototype, node n at column n % side, row n // side
+    side = int(np.sqrt(main.params.internal_size))
+    proprio = np.load(wfile, allow_pickle=True)[0]["proprio"]
+    gm = GraphManager(None, main.params)
+    return [np.round(((gm.generate_gripper(proprio[-2:, n]) - [0, -1]) / [1, 2] + [n % side, n // side]).ravel(), 3).tolist()
+            for n in range(side * side)]
 
 
 def episodes(r):
@@ -71,7 +61,7 @@ def main():
     traj.mkdir(parents=True, exist_ok=True)
     for s in seeds:
         r = np.load(Path(a.out, "records", f"lab_{s}.npz"))
-        j = dict(seed=s, map=glyphs(er.load_main(a.root, s, a.epoch)), eps=episodes(r))
+        j = dict(seed=s, map=glyphs(er.load_main(a.root, s, a.epoch), er.storage(a.root, s) / f"{a.epoch:06d}" / "weights.npy"), eps=episodes(r))
         (traj / f"{a.id}_{s}.json").write_text(json.dumps(j, separators=(",", ":")))
         print(traj / f"{a.id}_{s}.json", flush=True)
     if a.index:
