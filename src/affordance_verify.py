@@ -158,11 +158,21 @@ def verify(path, seed=0, fig_path=None, title=""):
     return row
 
 
+def clean(x):
+    # an undefined value (e.g. a correlation over constant data) is written as null: NaN is not valid JSON and breaks the page
+    if isinstance(x, dict):
+        return {k: clean(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [clean(v) for v in x]
+    return None if isinstance(x, float) and not np.isfinite(x) else x
+
+
 def summarise(rows):
     out = {}
     for key in rows[0]:
         v = np.array([r[key] for r in rows], float)
-        out[key] = [float(v.mean()), float(v.std(ddof=1) / np.sqrt(len(v)))]
+        v = v[np.isfinite(v)]
+        out[key] = [float(v.mean()) if len(v) else None, float(v.std(ddof=1) / np.sqrt(len(v))) if len(v) > 1 else None]
     lostv, nullv = [r["lost"] for r in rows], [r["null_mean"] for r in rows]
     out["wilcoxon_lost_vs_null"] = float(wilcoxon(lostv, nullv)[1])
     out["seeds_perm_p_below_.05"] = int(sum(r["perm_p"] < .05 for r in rows))
@@ -185,10 +195,10 @@ def main():
     rows = [verify(path, fig_path=Path(a.entry).parent / figs[f"s{s}"] if entry else None,
                    title=f"{entry['name']}, seed {s}" if entry else "") for path, s in zip(paths, seeds)]
     result = {"seeds": seeds, "per_seed": rows, "summary": summarise(rows)}
-    Path(a.dir, "verify.json").write_text(json.dumps(result, indent=1))
+    Path(a.dir, "verify.json").write_text(json.dumps(clean(result), indent=1, allow_nan=False))
     if entry:
         entry["event"] = dict(summary=result["summary"], per_seed=[dict(seed=s, **r) for s, r in zip(seeds, rows)], figs=figs)
-        Path(a.entry).write_text(json.dumps(entry))
+        Path(a.entry).write_text(json.dumps(clean(entry), allow_nan=False))
     for key, value in result["summary"].items():
         print(f"{key:<28}", value if not isinstance(value, list) else f"{value[0]:8.3f} +- {value[1]:.3f}")
 
