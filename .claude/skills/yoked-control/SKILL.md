@@ -1,6 +1,6 @@
 ---
 name: yoked-control
-description: Run a complete yoked-control sweep (active agent with its yoked agent, then former-yoked; formerly "parasite/active/former") with all post-analyses, artifact updates and Figs 5-9. Use when asked for a yoked-control or parasite sweep.
+description: Run a complete yoked-control sweep (active agent with its yoked agent, then former-yoked; formerly "parasite/active/former") with all post-analyses, artifact updates and Figs 5-7 and 9. Use when asked for a yoked-control or parasite sweep.
 argument-hint: [id] [KEY=VALUE options] [seeds] [epochs] [machine]
 ---
 
@@ -99,7 +99,7 @@ Publish as soon as the active-stage analyses end; do not wait for the former sta
 | TopAlign · Grasp3 Layout Lab | https://claude.ai/artifact/MJV3CNrthcF3A7TuE65JGP | `$ROOT/analysis/artifact/lab` |
 | Sweep gallery | https://claude.ai/artifact/S7ZmmoKDhTxiomfJ8AT9oa | `$ROOT/analysis/artifact/gallery` |
 
-For the tip, map and affordance pages: download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> <entry.json>`, then `publish_files` in patch mode with `data.json` and the new `f/*.png`.
+For the tip, map and affordance pages: download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> <entry.json> --date YYYY-MM-DD` (the day of the last checkpoint, as the gallery's `--date`; the tip and map entries carry no date and the merge stops without it), then `publish_files` in patch mode with `data.json` and the new `f/*.png`. The merge stores the name as `YYYY-MM-DD · $NAME`: use the same `$NAME` on all five pages, the lab included, so every page shows the same dated name.
 
 For the lab: download the live `index.html`, run
 
@@ -107,7 +107,7 @@ For the lab: download the live `index.html`, run
 
 then publish `index.html` and the new `traj/*.json` in patch mode.
 
-For the gallery, add whatever exists among Figs 5-9, policy demos, grasp demos and, per seed, the final policy map, policy weights and visual, proprio and touch maps (`www/` of each run). Run it from `src/` on a machine with ffmpeg:
+For the gallery, add whatever exists among Figs 5-7 and 9, policy demos, grasp demos and, per seed, the final policy map, policy weights and visual, proprio and touch maps (`www/` of each run). Run it from `src/` on a machine with ffmpeg:
 
     CK=$ROOT/$(printf parasite_%03d ${SEEDS%-*})/simulations/$(printf parasite_%03d ${SEEDS%-*})/storage/$(printf %06d $LAST)
     python gallery_export.py --id $ID --name "$NAME" --desc "$DESC" --date $(date -r $CK/weights.npy +%F) \
@@ -115,28 +115,32 @@ For the gallery, add whatever exists among Figs 5-9, policy demos, grasp demos a
       --figures $ROOT/figures --runs $ROOT --out $ROOT/analysis/artifact/gallery
     # a pilot without the former stage: --kind pilot; weights over training, if made: --wfigs <dir> --wprefix <prefix>
 
-Download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> $ROOT/analysis/artifact/gallery/entry.json`, then `publish_files` in patch mode with `data.json`, `p/$ID.json` and `t/$ID.webp` (same paths). Each sweep is two files, a media pack and a thumbnail strip, because a version holds at most 512 files; a pack must stay under 32 MiB (the script warns above 30). Rerun the export and republish after the former stage and again after the match gain, so Figs 5-9 are in the gallery; the entry with the same id is replaced.
+Download the live `data.json` (`read_file` with `paths`), run `python artifact_merge.py <data.json> $ROOT/analysis/artifact/gallery/entry.json`, then `publish_files` in patch mode with `data.json`, `p/$ID.json` and `t/$ID.webp` (same paths). Each sweep is two files, a media pack and a thumbnail strip, because a version holds at most 512 files; a pack must stay under 32 MiB (the script warns above 30). Rerun the export and republish after the former stage and again after the match gain, so Figs 5-7 and 9 are in the gallery; the entry with the same id is replaced.
 
 Never remove existing sweeps or files. The three scripts were rebuilt from the published pages, so definitions can differ from the older entries (switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN). Say so in the new sweep's `DESC`.
 
 ## 3. Former stage
 
+The match gain of the active stage only reads its saved checkpoints, so start it in the background together with the former stage (6 workers next to the 5 training runs):
+
+    python gain_offline.py --root $ROOT --seeds $SEEDS --every 250 --stages parasite --parallel 6 > $ROOT/gain_parasite.out 2>&1 &
     python launch_fig567.py --root $ROOT --seeds $SEEDS --epochs $EPOCHS --pretrain-epoch $LAST --stages former <options>
+    wait
 
 Draw Figs 5 and 6 as soon as this stage ends, so the viewer shows them without waiting for the match gain:
 
     python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6
 
-Figs 5, 6 and 7 have three panels: alignment, success, and the fraction of the gain lost with a donor of another type multiplied by the fraction of episodes with an event, so a seed without events scores 0 (from the match gain step). Fig 8 has the effective number of movement types (exp of the entropy of the 8 k-means types over the 360 episodes) and the movement size (summed rotation of the 5 arm and hand joints after policy onset, rad), also from the match gain step. `launch_fig567.py` also draws every figure when a stage ends, so the third panel of Figs 5-7 and all of Fig 8 are empty until the match gain has run: say so if asked.
+Figs 5, 6 and 7 have four panels: alignment, success, success above a null policy (own success minus success with the prototypes of the used nodes shuffled among them, 3 draws), and the fraction of the gain lost with a donor of another type multiplied by the fraction of episodes with an event, so a seed without events scores 0 (from the match gain step). `launch_fig567.py` also draws every figure when a stage ends, so the last two panels of Figs 5-7 are empty until the match gain has run: say so if asked.
 
-Then the match gain at the event from the saved checkpoints: each run is evaluated with its own movements, with a donor of the same type and with a donor of another type (about 2 minutes per run, checkpoint and controller; the active stage has two controllers, agent and yoked; set `--parallel` to the free cores and memory). Redraw Figs 5-7 (third panel: fraction of the gain lost) and 8 (movement types, movement size):
+Then the match gain at the event from the saved checkpoints: each run is evaluated with its own movements, with a donor of the same type and with a donor of another type (about 9 minutes per checkpoint for the active stage, with its two controllers, agent and yoked, on one core each; a worker takes about 1.5 GB, so on a 16-core, 30 GB machine use 12 workers). `--skip-done` skips the checkpoints already in runs.db, such as the active-stage ones computed during the former stage, or those of an interrupted run. Redraw all of Figs 5-7, with their variants fig6_noagent and fig7_noagent (no `--only`, or these stay at the 5-seed, gain-less drawing of the stage end):
 
-    python gain_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 4
-    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 7 8
+    python gain_offline.py --root $ROOT --seeds $SEEDS --every 250 --parallel 12 --skip-done
+    python plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures
 
-Then Fig 9, early learning of agent and former (epochs 0-500): success, movement size, fraction of steps in contact, and epochs to reach success 0.8 per seed. The early values come from the checkpoints every 50 epochs (eval_early_* keys, a few minutes per checkpoint and controller):
+Then Fig 9, early learning of agent and former (epochs 0-500): success, fraction of steps in contact, and epochs to reach success 0.8 per seed. The early values come from the checkpoints every 50 epochs (eval_early_* keys, a few minutes per checkpoint and controller); the match gain step already wrote them at epochs 0, 250 and 500, which `--skip-done` skips:
 
-    python gain_offline.py --root $ROOT --seeds $SEEDS --every 50 --early 500 --parallel 4
+    python gain_offline.py --root $ROOT --seeds $SEEDS --every 50 --early 500 --parallel 12 --skip-done
     python plot_early_learning.py --db $ROOT/runs.db --out $ROOT/figures
 
 After each of the drawings, rerun `gallery_export.py` and republish the gallery entry (section 2).
