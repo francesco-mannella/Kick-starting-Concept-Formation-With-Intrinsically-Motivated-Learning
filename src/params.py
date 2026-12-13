@@ -88,6 +88,8 @@ class Parameters(ParameterManager):
         gentle_bonus=0.0,
         bilateral_lr_gain=0.0,
         bilateral_window=20,
+        bilateral_lr_step=0.0,
+        bilateral_lr_cap=16.0,
         gentle_limit=1.5,
         gentle_hold=3,
         gentle_relative=False,
@@ -235,6 +237,9 @@ class Parameters(ParameterManager):
         # learning rate multiplier at match events followed within bilateral_window steps by contact on both inner finger faces (0 = off)
         self.bilateral_lr_gain = bilateral_lr_gain
         self.bilateral_window = bilateral_window
+        # added to the multiplier for each earlier bilateral event in an unbroken run within the episode (a non-bilateral event resets it), up to bilateral_lr_cap
+        self.bilateral_lr_step = bilateral_lr_step
+        self.bilateral_lr_cap = bilateral_lr_cap
         self.gentle_limit = gentle_limit
         self.gentle_hold = gentle_hold
         self.gentle_relative = gentle_relative

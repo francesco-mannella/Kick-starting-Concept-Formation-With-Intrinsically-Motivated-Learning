@@ -1296,7 +1296,15 @@ class Main:
             c = np.concatenate([np.zeros((len(both), 1)), np.cumsum(both, axis=1)], axis=1)
             end = np.minimum(np.arange(both.shape[1]) + self.params.bilateral_window, both.shape[1])
             ahead = c[:, end] - c[:, : both.shape[1]] > 0
-            controller.model_data["event_gain"][matches & ahead] = self.params.bilateral_lr_gain
+            step = getattr(self.params, "bilateral_lr_step", 0.0)
+            if step > 0:
+                gain, run = controller.model_data["event_gain"], np.zeros(len(both))
+                for i in range(both.shape[1]):
+                    bil = matches[:, i] & ahead[:, i]
+                    run = np.where(bil, run + 1, np.where(matches[:, i], 0, run))
+                    gain[bil, i] = np.minimum(self.params.bilateral_lr_cap, self.params.bilateral_lr_gain + step * (run[bil] - 1))
+            else:
+                controller.model_data["event_gain"][matches & ahead] = self.params.bilateral_lr_gain
 
         return (
             matches,
