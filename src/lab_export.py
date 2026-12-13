@@ -37,12 +37,12 @@ def episodes(r):
     return out
 
 
-def register(page, sid, name, seeds, meta):
+def register(page, sid, name, seeds, meta, day):
     html = page.read_text()
     if f"\n  {sid}: " in html:
         return
     select = html.index(">", html.index('<select id="trSweep"')) + 1
-    html = html[:select] + f'<option value="{sid}">{name}: 180 perturbed episodes per seed</option>' + html[select:]
+    html = html[:select] + f'<option value="{sid}">{day} · {name}</option>' + html[select:]
     traj = json.dumps({"seeds": {str(s): {"url": f"traj/{sid}_{s}.json"} for s in seeds}})
     mark = "const DS = {\n"
     html = html.replace(mark, f'{mark}  {sid}: {{ {meta}, pos: "16.14,6.2", preset: 3, traj: {traj} }},\n', 1)
@@ -69,7 +69,7 @@ def main():
         maps = f"ema {params.map_ema_eta:g}" if params.map_update == "ema" else params.map_update
         day = date.fromtimestamp((er.storage(a.root, seeds[0]) / f"{a.epoch:06d}" / "main.dump.npy").stat().st_mtime)
         meta = f'date: "{day}", sigma: {params.internal_sigma:g}, maps: "{maps}"'
-        register(Path(a.index), a.id, a.name, seeds, meta)
+        register(Path(a.index), a.id, a.name, seeds, meta, day)
 
 
 if __name__ == "__main__":
