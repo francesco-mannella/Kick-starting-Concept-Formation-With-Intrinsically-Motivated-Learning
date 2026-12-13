@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Early learning of the agent and the former yoked agent: success, movement size, contact, epochs to reach success."""
+"""Early learning of the agent and the former yoked agent: success, contact, epochs to reach success."""
 import argparse
 import sqlite3
 from pathlib import Path
@@ -15,7 +15,6 @@ from plot_fig567 import COLORS, GRID, INK, INK2, SURFACE, style, wide_table
 
 SERIES = [("agent", "parasite"), ("former parasite", "former")]
 PANELS = [("Success rate", "eval_episode_success_rate", (0, 1)),
-          ("Movement size (rad): summed rotation\nof the 5 joints per episode", "eval_early_movement_size", None),
           ("Fraction of steps in contact", "eval_early_contact", None)]
 
 
@@ -37,7 +36,7 @@ def main():
     success = {label: wide_table(con, group, "eval_episode_success_rate") for label, group in SERIES}
     reached = {label: epochs_to(w, a.threshold) for label, w in success.items()}
 
-    fig, axes = plt.subplots(1, 4, figsize=(16, 3.8), facecolor=SURFACE)
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), facecolor=SURFACE)
     rows = []
     for ax, (title, key, ylim) in zip(axes, PANELS):
         style(ax)
@@ -57,7 +56,7 @@ def main():
         else:
             ax.set_ylim(bottom=0)
 
-    ax = axes[3]
+    ax = axes[2]
     style(ax)
     ax.set_title(f"Epochs to reach success {a.threshold}\n(mean of 3 evaluations)", color=INK, fontsize=11, loc="left")
     never_x = max(e for r in reached.values() for e in r.values() if e is not None) + 150
