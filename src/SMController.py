@@ -541,6 +541,11 @@ class SMController:
         curr_loss = None
         mean_modulation = None
 
+        if getattr(self.params, "bilateral_lr_gain", 0.0) > 0:
+            gain = self.model_data["event_gain"].reshape(-1)
+            local_lr = local_lr * gain.reshape((-1,) + (1,) * (np.ndim(local_lr) - 1))
+            print(f"bilateral events {int((gain > 1).sum())}/{int(np.sum(match_ind))}", flush=True)
+
         cgoals = goals * local_lr
 
         # compute number of chosen patterns (return)

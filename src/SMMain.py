@@ -596,7 +596,7 @@ class Main:
     def reset_model_data(self, controller):
 
         for key in controller.model_data:
-            controller.model_data[key][::] = np.nan if key in ("batch_effort_s", "batch_gentle") else 0
+            controller.model_data[key][::] = np.nan if key in ("batch_effort_s", "batch_gentle") else 1 if key == "event_gain" else 0
 
     def initialize_model_data(self, controller, n_episodes=None):
 
@@ -622,6 +622,7 @@ class Main:
             "batch_effort_s": np.full([n_episodes, self.params.stime], np.nan),
             "batch_gentle": np.full([n_episodes, self.params.stime, 3], np.nan),
             "policy_extra": np.zeros([n_episodes, self.params.stime]),
+            "event_gain": np.ones([n_episodes, self.params.stime]),
             "batch_prim": np.zeros([n_episodes, self.params.stime]),
             "policy_used": np.zeros([n_episodes, self.params.stime, self.params.grip_hidden]),
             "batch_p": np.zeros(
@@ -1287,6 +1288,16 @@ class Main:
             bonus = np.nan_to_num(controller.model_data["batch_gentle"][..., 2], nan=0.0)
             max_match = max_match + bonus * (max_match > 0)
 
+        if getattr(self.params, "bilateral_lr_gain", 0.0) > 0:
+            # an event is boosted when both inner finger faces touch within the next bilateral_window steps
+            left, right = inner_faces(self.params)
+            ss = controller.model_data["batch_ss"]
+            both = np.minimum((ss[..., left] > 0).sum(-1), (ss[..., right] > 0).sum(-1)) >= self.params.touch_grade_ref
+            c = np.concatenate([np.zeros((len(both), 1)), np.cumsum(both, axis=1)], axis=1)
+            end = np.minimum(np.arange(both.shape[1]) + self.params.bilateral_window, both.shape[1])
+            ahead = c[:, end] - c[:, : both.shape[1]] > 0
+            controller.model_data["event_gain"][matches & ahead] = self.params.bilateral_lr_gain
+
         return (
             matches,
             max_match,
@@ -1377,6 +1388,7 @@ class Main:
                 "batch_effort_s",
                 "batch_gentle",
                 "policy_extra",
+                "event_gain",
                 "batch_prim",
                 "policy_used",
                 "batch_p",

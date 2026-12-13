@@ -86,6 +86,8 @@ class Parameters(ParameterManager):
         touch_overload_alpha=1.0,
         credit_hold_steps=0,
         gentle_bonus=0.0,
+        bilateral_lr_gain=0.0,
+        bilateral_window=20,
         gentle_limit=1.5,
         gentle_hold=3,
         gentle_relative=False,
@@ -230,6 +232,9 @@ class Parameters(ParameterManager):
         self.touch_overload_alpha = touch_overload_alpha
         self.credit_hold_steps = credit_hold_steps
         self.gentle_bonus = gentle_bonus
+        # learning rate multiplier at match events followed within bilateral_window steps by contact on both inner finger faces (0 = off)
+        self.bilateral_lr_gain = bilateral_lr_gain
+        self.bilateral_window = bilateral_window
         self.gentle_limit = gentle_limit
         self.gentle_hold = gentle_hold
         self.gentle_relative = gentle_relative
