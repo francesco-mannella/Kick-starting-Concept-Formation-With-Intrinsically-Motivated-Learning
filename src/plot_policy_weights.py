@@ -42,6 +42,8 @@ def compose(policy, side=10, gap=1, node_gap=3, clip=99.0):
 
 
 def draw(policy, out, title=""):
+    # the nodes share most of their weights: show each prototype minus the mean prototype of the map
+    policy = policy - policy.mean(axis=1, keepdims=True)
     image, limit, (tile_h, tile_w, node_gap) = compose(policy)
     height, width = image.shape
     fig = plt.figure(figsize=(10.5, 0.62 * 10.5 * height / width / 0.90 + 0.6))
@@ -59,7 +61,7 @@ def draw(policy, out, title=""):
     ax.text(width / 2, -9.5, "map column", ha="center", va="bottom", fontsize=9, color="#444444")
     cax = fig.add_axes([0.71, 0.55, 0.018, 0.30])
     cbar = fig.colorbar(shown, cax=cax)
-    cbar.set_label("policy weight", fontsize=9)
+    cbar.set_label("policy weight minus the mean\nof the 100 prototypes", fontsize=9)
     key = fig.add_axes([0.745, 0.10, 0.235, 0.26])
     key.set_xlim(-1.9, 3.3)
     key.set_ylim(-0.4, 5.9)
