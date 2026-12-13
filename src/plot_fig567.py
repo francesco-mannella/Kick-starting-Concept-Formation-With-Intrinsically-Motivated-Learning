@@ -26,8 +26,6 @@ FIGURES = {
     6: [("agent", "parasite", ""), ("parasite", "parasite", "_par")],
     7: [("agent", "parasite", ""), ("parasite", "parasite", "_par"), ("former parasite", "former", "")],
     "6_noagent": [("parasite", "parasite", "_par")],
-    "7_all": [("agent", "parasite", ""), ("parasite", "parasite", "_par"),
-              ("former parasite", "former", "")],
     "7_noagent": [("former parasite", "former", "")],
 }
 
@@ -129,7 +127,7 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description="Plot Figs 5-7 from the local database")
     parser.add_argument("--db", required=True)
     parser.add_argument("--out", default="figures")
-    parser.add_argument("--only", nargs="+", default=None, help="Figures to draw, e.g. --only 7 7_all (default: all)")
+    parser.add_argument("--only", nargs="+", default=None, help="Figures to draw, e.g. --only 7 7_noagent (default: all)")
     return parser.parse_args()
 
 
