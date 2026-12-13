@@ -230,7 +230,26 @@ def swap_gains(main, controller, k=8, seed=0):
         m, _ = goal_match(main, run(main, state, donors, intact["actions"], controller), intact, controller)
         out[f"gain_{name}"] = (m[np.arange(n), event_t] - m[:, onset])[valid].mean()
     out["gain_lost"] = (out["gain_same"] - out["gain_other"]) / out["gain_own"]
+    out.update(null_success(main, controller, intact, state, seed=seed))
     return {key: float(v) for key, v in out.items()}
+
+
+def null_success(main, controller, intact, state, draws=3, seed=0):
+    """Success (at least two goal selections) of the controller's own episodes and with the prototypes of its used nodes shuffled among those nodes."""
+    from early_measures import GRID, build_weights, evaluate_matched
+
+    xy = intact["goal_xy"].reshape(-1, 2)
+    xy = xy[np.isfinite(xy).all(1)]
+    protos = controller.stm_a.get_weights().T
+    group = np.full(len(protos), -1)
+    group[np.unique((np.round(xy[:, 0]) * GRID + np.round(xy[:, 1])).astype(int))] = 0
+    rng, n = np.random.default_rng(seed), len(main.episode_dataset)
+    null = []
+    for _ in range(draws):
+        tr = evaluate_matched(main, controller, build_weights("shuffle_all_used", protos, group, rng), n, state)
+        null.append((tr.groupby("episode_id").goal_id.max() >= 1).mean())
+    own = (np.nan_to_num(intact["goal_id"][..., 0], nan=-1).max(1) >= 1).mean()
+    return dict(success_own=own, success_null=np.mean(null), success_above_null=own - np.mean(null))
 
 
 def early_movement(main, controller, k=8, seed=0):

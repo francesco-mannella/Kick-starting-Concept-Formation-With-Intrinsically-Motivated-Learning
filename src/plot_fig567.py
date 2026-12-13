@@ -17,6 +17,7 @@ WEIGHTED_LOST = "eval_gain_lost_weighted"
 PANELS = [
     ("Internal alignment", "grid_comp_mean", None),
     ("Success rate", "eval_episode_success_rate", (0, 1)),
+    ("Success above a null policy: own minus\nwith used prototypes shuffled", "eval_success_above_null", None),
     ("Fraction of the gain lost with another type\n× fraction of episodes with an event", WEIGHTED_LOST, None),
 ]
 
