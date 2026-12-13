@@ -1,7 +1,7 @@
 const SC=[['before','Input before action','#eb6834'],['touch','Touch outcome','#2a78d6'],['cell','9 cells','#1baf7a']];
 const COLS=[['info_before','Input before'],['info_touch','Touch outcome'],['info_cell','9 cells'],['info_cell_dev','Cells + deviation'],['info_size','Size'],['info_rotation','Rotation'],['info_stretch','Stretch']];
 const SHAPE=[['k','Types',1],['stability','Stability',2],['silhouette','Silhouette',2],['cluster_cell_purity','Cell purity',2],['cells_per_cluster','Cells per type',1],['clusters_per_cell','Types per cell',1]];
-const KEY=`<p class="note">Top of each panel: average angle of the five joints from step 50. Bottom: how many episodes of the type fall in each size (rows) and rotation (columns).</p>`;
+const KEY=`<p class="note">Top of each panel: average angle of the five joints from step 50. Middle: average path of the left (dashed) and right (solid) fingertip in the same steps, with a square at the start and a dot every 10 steps; the arm is drawn light at the first step and dark at the last. Bottom: how many episodes of the type fall in each size (rows) and rotation (columns).</p>`;
 const nm=s=>esc(s.name)+(s.bug?' (bug)':'');
 const val=(x,d=2)=>x==null?'<td class="no">–</td>':`<td>${x[0].toFixed(d)} <span class="note">±${x[1].toFixed(2)}</span></td>`;
 const one=(v,d=2)=>v==null?'<td class="no">–</td>':`<td>${(+v).toFixed(d)}</td>`;

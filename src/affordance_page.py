@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import behaviour_affordance as ba
 import episode_record as er
 from size_effect import cell_labels, parse_seeds
+from tip_kinematics import chain
 
 FIRST = 50
 
@@ -26,16 +27,21 @@ def load(source, args, seed):
     if source == "lab":
         eps = json.loads(Path(args.root, f"{args.lab}_{seed}.json").read_text())["eps"]
         column = lambda key: np.array([e[key] for e in eps])
-        return dict(joints=column("th")[:, : args.last - FIRST + 1, :5], touch=None, ctx=column("ctx"),
+        th = column("th")[:, : args.last - FIRST + 1]
+        return dict(joints=th[:, :, :5], full=th, touch=None, ctx=column("ctx"),
                     rot=column("rot"), rot0=column("rot0"), stretch=column("str"))
     if source == "records":
         z = np.load(Path(args.out, "records", f"r5s5_{seed}.npz"))
-        joints, touch = z["joints"][:, :, :5], z["touch"]
+        full, touch = z["joints"], z["touch"]
+        joints = full[:, :, :5]
     else:
         z = np.load(Path(args.root, f"aff_{seed}.npz"))
         # record step t holds the touch the recordings store one step later
         joints, touch = z["joints"][:, FIRST - 1 : args.last], z["touch"][:, FIRST : args.last + 1]
-    return dict(joints=joints, touch=touch, **{k: z[k] for k in ("ctx", "rot", "rot0", "stretch")})
+        # aff recordings lack the last two finger joints, needed to draw the gripper
+        full = np.load(Path(args.out, "records", f"r5s5_{seed}.npz"))["joints"][:, : args.last - FIRST + 1]
+        assert np.allclose(full[:, :, :5], joints), "gripper joints come from other episodes"
+    return dict(joints=joints, full=full, touch=touch, **{k: z[k] for k in ("ctx", "rot", "rot0", "stretch")})
 
 
 def before_input(args, seed, d):
@@ -53,14 +59,16 @@ def figure(d, labels, k, path):
     size = np.asarray(d["ctx"]) - 1
     rot = np.unique(np.round(d["rot0"], 2), return_inverse=True)[1]
     joints, per_cell = d["joints"], len(labels) // 9
+    points = chain(d["full"])
+    low, high = points.reshape(-1, 9, 2).min((0, 1)) - 1, points.reshape(-1, 9, 2).max((0, 1)) + 1
     order = np.argsort(-np.bincount(labels, minlength=k))
     rows = int(np.ceil(k / 4))
-    fig = plt.figure(figsize=(11, 3.9 * rows + 0.4), layout="constrained")
+    fig = plt.figure(figsize=(11, 6.6 * rows + 0.4), layout="constrained")
     grid = fig.subfigures(rows, 4, squeeze=False)
     t = np.arange(joints.shape[1]) + FIRST
     for col, c in enumerate(order):
         m = labels == c
-        top, bottom = grid[col // 4, col % 4].subplots(2, 1, height_ratios=(1.1, 1))
+        top, middle, bottom = grid[col // 4, col % 4].subplots(3, 1, height_ratios=(1.1, 1.3, 1))
         for j in range(joints.shape[2]):
             top.plot(t, joints[m, :, j].mean(0), label=f"joint {j + 1}")
         top.set_ylim(-2.3, 2.3)
@@ -69,6 +77,9 @@ def figure(d, labels, k, path):
         if col == 0:
             top.legend(fontsize=6, ncol=2)
             top.set_ylabel("joint angle (rad)", fontsize=8)
+        trajectory(middle, points[m].mean(0), col == 0)
+        middle.set_xlim(low[0], high[0])
+        middle.set_ylim(low[1], high[1])
         comp = np.array([[np.sum(m & (size == s) & (rot == r)) for r in range(3)] for s in range(3)])
         bottom.imshow(comp, vmin=0, vmax=per_cell, cmap="Blues", aspect="auto")
         for s in range(3):
@@ -81,6 +92,23 @@ def figure(d, labels, k, path):
         bottom.set_xlabel("rotation (deg)", fontsize=8)
     fig.savefig(path, dpi=100)
     plt.close(fig)
+
+
+def trajectory(ax, mean, legend):
+    """Fingertip paths of the mean episode (steps, 9, 2), with the arm drawn at the first and last step."""
+    for step, color in ((0, "0.75"), (-1, "0.25")):
+        p = mean[step]
+        for line in ([0, 1, 2], [2, 3, 4, 5], [2, 6, 7, 8]):
+            ax.plot(*p[line].T, color=color, lw=1.5, zorder=1)
+    for i, style, color, name in ((5, "--", "#eb6834", "left tip"), (8, "-", "#2a78d6", "right tip")):
+        path = mean[:, i]
+        ax.plot(*path.T, style, color=color, lw=2, label=name)
+        ax.plot(*path[0], "s", mfc="white", color=color, ms=5)
+        ax.plot(*path[10::10].T, "o", color=color, ms=3)
+    ax.set_aspect("equal")
+    ax.tick_params(labelsize=7)
+    if legend:
+        ax.legend(fontsize=6)
 
 
 def score(args, seed, fig_path):
