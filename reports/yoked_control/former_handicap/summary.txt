@@ -1,0 +1,144 @@
+
+## policy_norm
+gfb     Y 490.1 +- 13  A 418.8 +- 7.4  F 2.512 +- 0.0036  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.15
+bil4    Y 541.9 +- 27  A 496.7 +- 17  F 2.512 +- 0.0036  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.09
+bil4c   Y 534.4 +- 15  A 504.4 +- 18  F 2.512 +- 0.0036  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.32
+Y bil4c>gfb 10/10, bil4c<gfb 0/10
+
+## policy_spread
+gfb     Y 277.8 +- 18  A 251.7 +- 13  F 3.552 +- 0.0052  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.29
+bil4    Y 309.9 +- 28  A 318.8 +- 20  F 3.552 +- 0.0052  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.23
+bil4c   Y 296.7 +- 11  A 285.4 +- 14  F 3.552 +- 0.0052  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.07
+Y bil4c>gfb 6/10, bil4c<gfb 4/10
+
+## policy_dist_to_mean
+gfb     Y 203.2 +- 13  A 185.9 +- 10  F 2.499 +- 0.0037  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.29
+bil4    Y 226.4 +- 21  A 235.3 +- 16  F 2.499 +- 0.0037  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.31
+bil4c   Y 214.2 +- 7.9  A 207.4 +- 10  F 2.499 +- 0.0037  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.07
+Y bil4c>gfb 6/10, bil4c<gfb 4/10
+
+## policy_rank
+gfb     Y 2.731 +- 0.3  A 2.622 +- 0.16  F 78.29 +- 0.069  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.09
+bil4    Y 3.331 +- 0.43  A 2.942 +- 0.25  F 78.29 +- 0.069  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.23
+bil4c   Y 3.682 +- 0.24  A 3.992 +- 0.37  F 78.29 +- 0.069  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.18
+Y bil4c>gfb 8/10, bil4c<gfb 2/10
+
+## global_comp
+gfb     Y 0.7534 +- 0.023  A 0.843 +- 0.012  F 0 +- 0  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.43
+bil4    Y 0.7476 +- 0.011  A 0.8116 +- 0.013  F 0 +- 0  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.64
+bil4c   Y 0.7898 +- 0.019  A 0.8421 +- 0.011  F 0 +- 0  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.16
+Y bil4c>gfb 8/10, bil4c<gfb 2/10
+
+## noise_sigma
+gfb     Y 3.18 +- 0.36  A 1.825 +- 0.17  F 20 +- 0  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.48
+bil4    Y 3.208 +- 0.18  A 2.295 +- 0.2  F 20 +- 0  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.69
+bil4c   Y 2.628 +- 0.31  A 1.818 +- 0.16  F 20 +- 0  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.20
+Y bil4c>gfb 2/10, bil4c<gfb 8/10
+
+## policy_lr
+gfb     Y 0.1628 +- 0.018  A 0.09535 +- 0.0087  F 1 +- 0  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.48
+bil4    Y 0.1642 +- 0.0089  A 0.1187 +- 0.0097  F 1 +- 0  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.69
+bil4c   Y 0.1353 +- 0.015  A 0.095 +- 0.0078  F 1 +- 0  | Y>F 0/10, Y<F 10/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.20
+Y bil4c>gfb 2/10, bil4c<gfb 8/10
+
+## visual_spread
+gfb     Y 8.914 +- 0.4  A 10.13 +- 0.39  F 1.848 +- 0.0019  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.57
+bil4    Y 9.793 +- 0.33  A 10.26 +- 0.26  F 1.848 +- 0.0019  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.39
+bil4c   Y 10.69 +- 0.26  A 10.28 +- 0.35  F 1.848 +- 0.0019  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.26
+Y bil4c>gfb 9/10, bil4c<gfb 1/10
+
+## visual_cos_agent
+gfb     Y 0.2389 +- 0.02  A 1 +- 2.5e-08  F -0.0005517 +- 0.0017  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.40
+bil4    Y 0.2895 +- 0.019  A 1 +- 1.7e-08  F -0.001647 +- 0.0019  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.19
+bil4c   Y 0.2413 +- 0.016  A 1 +- 2.6e-08  F -0.002984 +- 0.0015  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.38
+Y bil4c>gfb 7/10, bil4c<gfb 3/10
+
+## visual_best_cos_agent
+gfb     Y 0.9525 +- 0.0053  A 1 +- 8.3e-08  F 0.4251 +- 0.007  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.33
+bil4    Y 0.9604 +- 0.0067  A 1 +- 2.5e-08  F 0.4339 +- 0.011  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.29
+bil4c   Y 0.9523 +- 0.0073  A 1 +- 2.6e-08  F 0.4409 +- 0.011  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.65
+Y bil4c>gfb 6/10, bil4c<gfb 4/10
+
+## ssensory_spread
+gfb     Y 2.248 +- 0.12  A 2.461 +- 0.078  F 1.062 +- 0.0031  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.61
+bil4    Y 2.26 +- 0.075  A 2.501 +- 0.07  F 1.062 +- 0.0031  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.53
+bil4c   Y 2.546 +- 0.12  A 2.727 +- 0.12  F 1.062 +- 0.0031  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.12
+Y bil4c>gfb 8/10, bil4c<gfb 2/10
+
+## ssensory_cos_agent
+gfb     Y 0.2573 +- 0.022  A 1 +- 2.2e-08  F 0.009877 +- 0.0048  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.16
+bil4    Y 0.2761 +- 0.035  A 1 +- 2.3e-08  F -0.0003831 +- 0.0049  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.09
+bil4c   Y 0.3474 +- 0.021  A 1 +- 1.3e-08  F 0.006722 +- 0.0041  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.50
+Y bil4c>gfb 8/10, bil4c<gfb 2/10
+
+## ssensory_best_cos_agent
+gfb     Y 0.9447 +- 0.0038  A 1 +- 0  F 0.5089 +- 0.0037  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.10
+bil4    Y 0.927 +- 0.0067  A 1 +- 0  F 0.5121 +- 0.0044  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.02
+bil4c   Y 0.9113 +- 0.0072  A 1 +- 0  F 0.5117 +- 0.005  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.23
+Y bil4c>gfb 0/10, bil4c<gfb 10/10
+
+## proprio_spread
+gfb     Y 0.6312 +- 0.023  A 0.6911 +- 0.027  F 0.4162 +- 0.0041  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.06
+bil4    Y 0.6232 +- 0.035  A 0.7315 +- 0.048  F 0.4162 +- 0.0041  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.34
+bil4c   Y 0.5529 +- 0.03  A 0.6025 +- 0.039  F 0.4162 +- 0.0041  | Y>F 9/10, Y<F 1/10, Wilcoxon p 0.00391  | rho(Y, former epochs to .8) 0.21
+Y bil4c>gfb 3/10, bil4c<gfb 7/10
+
+## proprio_cos_agent
+gfb     Y 0.9186 +- 0.0091  A 1 +- 2.5e-08  F 0.003179 +- 0.018  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) 0.20
+bil4    Y 0.9218 +- 0.015  A 1 +- 1.7e-08  F 0.0007674 +- 0.018  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.02
+bil4c   Y 0.9433 +- 0.0067  A 1 +- 3.2e-08  F -0.0006197 +- 0.016  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.54
+Y bil4c>gfb 8/10, bil4c<gfb 2/10
+
+## proprio_best_cos_agent
+gfb     Y 0.342 +- 0.044  A 0.457 +- 0.045  F 0.317 +- 0.026  | Y>F 7/10, Y<F 3/10, Wilcoxon p 0.375  | rho(Y, former epochs to .8) -0.09
+bil4    Y 0.373 +- 0.044  A 0.403 +- 0.03  F 0.3188 +- 0.029  | Y>F 6/10, Y<F 4/10, Wilcoxon p 0.432  | rho(Y, former epochs to .8) -0.34
+bil4c   Y 0.5758 +- 0.059  A 0.517 +- 0.057  F 0.3083 +- 0.022  | Y>F 9/10, Y<F 1/10, Wilcoxon p 0.00391  | rho(Y, former epochs to .8) 0.51
+Y bil4c>gfb 9/10, bil4c<gfb 1/10
+
+## movement_size
+gfb     Y 8.084 +- 1.3  A 12 +- 1.1  F 1.633 +- 0.033  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.81
+bil4    Y 10.51 +- 1.5  A 14.15 +- 0.62  F 1.633 +- 0.033  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.91
+bil4c   Y 9.668 +- 1.4  A 13.02 +- 0.57  F 1.633 +- 0.033  | Y>F 10/10, Y<F 0/10, Wilcoxon p 0.00195  | rho(Y, former epochs to .8) -0.30
+Y bil4c>gfb 5/10, bil4c<gfb 5/10
+
+## contact
+gfb     Y 0.08103 +- 0.039  A 0.4291 +- 0.02  F 0 +- 0  | Y>F 8/10, Y<F 0/10, Wilcoxon p 0.00781  | rho(Y, former epochs to .8) -0.67
+bil4    Y 0.04583 +- 0.017  A 0.4069 +- 0.01  F 0 +- 0  | Y>F 7/10, Y<F 0/10, Wilcoxon p 0.0156  | rho(Y, former epochs to .8) -0.68
+bil4c   Y 0.03395 +- 0.022  A 0.4116 +- 0.02  F 0 +- 0  | Y>F 8/10, Y<F 0/10, Wilcoxon p 0.00781  | rho(Y, former epochs to .8) -0.75
+Y bil4c>gfb 2/10, bil4c<gfb 7/10
+
+## events
+gfb     Y 0.1244 +- 0.061  A 0.8958 +- 0.017  F 0 +- 0  | Y>F 6/10, Y<F 0/10, Wilcoxon p 0.0312  | rho(Y, former epochs to .8) -0.65
+bil4    Y 0.08611 +- 0.037  A 0.9364 +- 0.0063  F 0 +- 0  | Y>F 5/10, Y<F 0/10, Wilcoxon p 0.0625  | rho(Y, former epochs to .8) -0.75
+bil4c   Y 0.07806 +- 0.046  A 0.8542 +- 0.023  F 0 +- 0  | Y>F 4/10, Y<F 0/10, Wilcoxon p 0.125  | rho(Y, former epochs to .8) -0.76
+Y bil4c>gfb 2/10, bil4c<gfb 5/10
+
+## start_movement_size
+gfb     Y 8.09 +- 1.3  A 4.438 +- 0.69  | rho(Y, former epochs to .8) -0.77
+bil4    Y 10.58 +- 1.6  A 4.438 +- 0.69  | rho(Y, former epochs to .8) -0.91
+bil4c   Y 9.71 +- 1.4  A 4.438 +- 0.69  | rho(Y, former epochs to .8) -0.30
+Y bil4c>gfb 5/10, bil4c<gfb 5/10
+
+## start_contact
+gfb     Y 0.08212 +- 0.039  A 0.1185 +- 0.044  | rho(Y, former epochs to .8) -0.67
+bil4    Y 0.04571 +- 0.016  A 0.1185 +- 0.044  | rho(Y, former epochs to .8) -0.66
+bil4c   Y 0.03384 +- 0.022  A 0.1185 +- 0.044  | rho(Y, former epochs to .8) -0.72
+Y bil4c>gfb 2/10, bil4c<gfb 7/10
+
+## start_events
+gfb     Y 0.1208 +- 0.059  A 0.09833 +- 0.036  | rho(Y, former epochs to .8) -0.65
+bil4    Y 0.08389 +- 0.036  A 0.09833 +- 0.036  | rho(Y, former epochs to .8) -0.77
+bil4c   Y 0.08472 +- 0.05  A 0.09833 +- 0.036  | rho(Y, former epochs to .8) -0.76
+Y bil4c>gfb 2/10, bil4c<gfb 5/10
+
+## epochs_to_08
+gfb     Y 250 +- 53  A 80 +- 11
+bil4    Y 425 +- 1.3e+02  A 90 +- 12
+bil4c   Y 640 +- 1.6e+02  A 110 +- 10
+Y bil4c>gfb 8/10, bil4c<gfb 0/10
+
+## event_match_ep100
+gfb     Y 0.4365 +- 0.02  A 0.5056 +- 0.0079  | rho(Y, former epochs to .8) nan
+bil4    Y 0.4358 +- 0.028  A 0.4968 +- 0.0098  | rho(Y, former epochs to .8) nan
+bil4c   Y 0.4169 +- 0.029  A 0.4807 +- 0.0082  | rho(Y, former epochs to .8) nan
+Y bil4c>gfb 2/10, bil4c<gfb 5/10
