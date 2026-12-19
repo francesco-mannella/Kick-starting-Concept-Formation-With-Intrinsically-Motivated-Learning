@@ -193,8 +193,9 @@ class SomatosensoryPlot:
 class RetinaPlot:
     """Handles visual/retina weight visualization."""
 
-    def __init__(self, axes, weights):
+    def __init__(self, axes, weights, params):
         self.weights = weights
+        self.gray = getattr(params, "visual_gray", False)
         self.ax = axes["visual"]
         self._init_plot()
 
@@ -204,7 +205,7 @@ class RetinaPlot:
         side, _, channels = self.weights["visual"].shape[2:5]
         dummy = np.zeros((side, side))
         self.image = self.ax.imshow(
-            dummy, aspect="auto", cmap=plt.cm.gray_r if channels == 1 else None, vmin=0.0, vmax=1.0
+            dummy, aspect="auto", cmap=(plt.cm.gray if self.gray else plt.cm.gray_r) if channels == 1 else None, vmin=0.0, vmax=1.0
         )
 
     def update(self, px, py):
@@ -226,8 +227,8 @@ class MapPlot:
         self.font_size = font_size
         self.markers = []
         params = g.params
-        binary = getattr(params, "visual_binary", False)
-        self.tile = int(np.sqrt(params.visual_size // (1 if binary else 3))) * (4 if binary else 1)
+        single = getattr(params, "visual_binary", False) or getattr(params, "visual_gray", False)
+        self.tile = int(np.sqrt(params.visual_size // (1 if single else 3))) * (4 if single else 1)
         self._init_plot()
 
     def _init_plot(self):
@@ -559,7 +560,7 @@ class TrajectoryAnimator(BaseTrajectoryAnimator):
 
         self.proprio_plot = ProprioceptionPlot(axes, weights, g)
         self.somato_plot = SomatosensoryPlot(axes, weights, sensor_points)
-        self.retina_plot = RetinaPlot(axes, weights)
+        self.retina_plot = RetinaPlot(axes, weights, params)
 
         self.vmap_plot = MapPlot(axes["vmap"], g, wfile, "visual", font_size)
         self.pmap_plot = MapPlot(axes["pmap"], g, wfile, "proprio", font_size)

@@ -510,6 +510,7 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
         self.fovea_height = 4
         self.fovea_pixel_side = 10
         self.fovea_binary = False
+        self.fovea_gray = False
 
         self.action_steps = 5
 
@@ -584,6 +585,7 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
             shape=(self.fovea_pixel_side, self.fovea_pixel_side),
             rng=(self.fovea_width, self.fovea_height),
             binary=self.fovea_binary,
+            gray=self.fovea_gray,
             bodies=self.object_names,
         )
 

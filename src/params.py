@@ -40,6 +40,7 @@ class Parameters(ParameterManager):
         visual_size=300,
         visual_pixels=10,
         visual_binary=False,
+        visual_gray=False,
         somatosensory_size=40,
         proprioception_size=5,
         num_objects=4,
@@ -187,6 +188,7 @@ class Parameters(ParameterManager):
         self.visual_size = visual_size
         self.visual_pixels = visual_pixels
         self.visual_binary = visual_binary
+        self.visual_gray = visual_gray
         self.somatosensory_size = somatosensory_size
         self.proprioception_size = proprioception_size
         self.policy_size = (grip_policy_dim or grip_hidden) * grip_output

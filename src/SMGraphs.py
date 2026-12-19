@@ -31,7 +31,7 @@ palette = matplotlib.colors.LinearSegmentedColormap.from_list(
     name="custom", colors=[[0, 1, 0], [1, 0, 0], [0, 0, 1]]
 )
 internal_side = int(np.sqrt(params.internal_size))
-visual_channels = 1 if getattr(params, "visual_binary", False) else 3
+visual_channels = 1 if getattr(params, "visual_binary", False) or getattr(params, "visual_gray", False) else 3
 visual_side = int(np.sqrt(params.visual_size / visual_channels))
 
 
@@ -222,7 +222,7 @@ class GraphManager:
 
     def visual_map(self, wfile=None, ax=None, png_suffix=""):
         internal_side = int(np.sqrt(self.params.internal_size))
-        channels = 1 if getattr(self.params, "visual_binary", False) else 3
+        channels = 1 if getattr(self.params, "visual_binary", False) or getattr(self.params, "visual_gray", False) else 3
         visual_side = int(np.sqrt(self.params.visual_size // channels))
 
         if wfile is None:
@@ -238,7 +238,9 @@ class GraphManager:
         if channels == 1:
             # every retina pixel is drawn as a 4x4 block (nearest, integer scale) with a thin line between node tiles
             scale = 4
-            image = 1.0 - np.kron(np.clip(data_v[:, :, 0], 0.0, 1.0), np.ones((scale, scale)))
+            image = np.kron(np.clip(data_v[:, :, 0], 0.0, 1.0), np.ones((scale, scale)))
+            if not getattr(self.params, "visual_gray", False):
+                image = 1.0 - image
             image[:: visual_side * scale, :] = 0.7
             image[:, :: visual_side * scale] = 0.7
             if ax is None:

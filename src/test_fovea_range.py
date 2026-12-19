@@ -63,6 +63,43 @@ def test_visual_size_must_match():
         raise AssertionError(kw)
 
 
+def gray(**kw):
+    return make(visual_pixels=24, visual_gray=True, visual_size=576, fovea_range=8.0, **kw)
+
+
+def test_gray_retina_is_luminance_of_colour():
+    colour = make(visual_pixels=24, visual_size=1728, fovea_range=8.0)
+    env = gray()
+    for world in (1, 4):
+        a, b = visual(colour, world=world), visual(env, world=world)
+        assert b.shape[1:] == (24, 24, 1)
+        assert np.allclose(b[..., 0], a @ [0.299, 0.587, 0.114])
+
+
+def test_gray_retina_draws_arm_and_object():
+    env = gray()
+    env.reset(world=4)
+    env.step(np.zeros(5))
+    sim = env.b2d_env.sim
+    arm = np.array(sim.bodies["Claw12"].worldCenter)
+    img = env.b2d_env.fovea.step(arm)
+    assert np.isclose(img, 0.7, atol=0.01).any() and np.isclose(img.max(), 1.0)
+    env.reset(world=1)
+    env.step(np.zeros(5))
+    sim = env.b2d_env.sim
+    name = env.b2d_env.object_names[0]
+    img = env.b2d_env.fovea.step(np.array(sim.bodies[name].worldCenter))
+    assert np.isclose(img, 0.114, atol=0.01).any()
+
+
+def test_gray_excludes_binary():
+    try:
+        gray(visual_binary=True)
+    except ValueError:
+        return
+    raise AssertionError
+
+
 if __name__ == "__main__":
     test_default_scale()
     test_doubled_scale()
@@ -70,4 +107,7 @@ if __name__ == "__main__":
     test_binary_retina()
     test_binary_retina_draws_only_objects()
     test_visual_size_must_match()
+    test_gray_retina_is_luminance_of_colour()
+    test_gray_retina_draws_arm_and_object()
+    test_gray_excludes_binary()
     print("ok")
