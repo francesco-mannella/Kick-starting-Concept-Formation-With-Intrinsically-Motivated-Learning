@@ -1,0 +1,18 @@
+#!/bin/bash
+# Fig 3 (demo episode) and Fig 4 (policy map)
+source "$(dirname "$0")/config.sh"
+DEMO_SEED=${DEMO_SEED:-100} DEMO_ENV_SEED=${DEMO_ENV_SEED:-317} DEMO_EPISODE=${DEMO_EPISODE:-7} DEMO_GOAL=${DEMO_GOAL:-1}
+set -e
+n=parasite_$(printf %03d $DEMO_SEED)
+ck=$SWEEP/analysis/demos_work/seed_$DEMO_SEED/$n/simulations/$n/storage/final_ckpt
+mkdir -p $OUT/fig3/render $OUT/fig3/final/{episodes,demos,logs,goal_frames} $OUT/fig4
+cd $OUT/fig3/render
+cp $ck/main.dump.npy $ck/weights.npy .
+capped 6G $PY $CODE/src/run_evaluation.py -n 1 -s $DEMO_ENV_SEED -p > render.log 2>&1
+cp trajectory_df.csv weights.npy main.dump.npy ../final/
+cp episodes/episode_*_0.gif ../final/episodes/
+cd ../final
+capped 6G $PY $PIPE/lib/fig3.py $DEMO_ENV_SEED $DEMO_EPISODE $DEMO_GOAL > fig3.log 2>&1
+cd $OUT/fig4
+capped 6G $PY $PIPE/lib/roll.py $DEMO_SEED
+capped 6G $PY $PIPE/lib/fig4_col.py 2
