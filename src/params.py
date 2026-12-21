@@ -120,7 +120,7 @@ class Parameters(ParameterManager):
         goal_uniform_fallback=True,
         cum_match_stop_th=1.0,
         predict_lr=0.05,
-        predictor_dup_mean=False,
+        predictor_dup_mean=True,
         epochs=1000,
         batch_size=18,
         context_block_epochs=0,
