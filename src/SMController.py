@@ -191,7 +191,12 @@ class SMController:
 
     def processLocalCompetence(self, comp):
         # comp = 2 * (np.maximum(0.5, comp) - 0.5)
-        comp = np.tanh(self.params.local_decay * comp)
+        k = self.params.local_decay
+        if self.params.local_comp_norm:
+            # reaches 1 only at full competence; k = 0 is linear
+            comp = comp if k == 0 else np.tanh(k * comp) / np.tanh(k)
+        else:
+            comp = np.tanh(k * comp)
         return comp
 
     def get_global_local_competence(self, unprocessed_local_comp):
@@ -348,6 +353,9 @@ class SMController:
     def choose_policy(self, v_pt, v_rt, ss_rt, p_rt, goal_activation, t):
 
         v_rt_w = self.predict.spread(v_rt)
+        if self.params.goal_uniform_fallback:
+            # with no predicted competence on any candidate the goal would be the all-zero vector (winner node 0)
+            v_rt_w = np.where(v_rt_w.sum(axis=1, keepdims=True) == 0, 1.0, v_rt_w)
         v_rt_w_sum = v_rt_w.sum(axis=1)
         v_rt = (v_rt * v_rt_w).sum(axis=1) / np.where(v_rt_w_sum != 0, v_rt_w_sum, 1)
         goals_out = v_rt  # TEST: Visual modality only
@@ -532,6 +540,11 @@ class SMController:
     ):
         curr_loss = None
         mean_modulation = None
+
+        if getattr(self.params, "bilateral_lr_gain", 0.0) > 0:
+            gain = self.model_data["event_gain"].reshape(-1)
+            local_lr = local_lr * gain.reshape((-1,) + (1,) * (np.ndim(local_lr) - 1))
+            print(f"bilateral events {int((gain > 1).sum())}/{int(np.sum(match_ind))}, in a run {int((gain > self.params.bilateral_lr_gain).sum())}, max gain {gain.max():g}", flush=True)
 
         cgoals = goals * local_lr
 

@@ -40,6 +40,7 @@ class Parameters(ParameterManager):
         visual_size=300,
         visual_pixels=10,
         visual_binary=False,
+        visual_gray=False,
         somatosensory_size=40,
         proprioception_size=5,
         num_objects=4,
@@ -50,6 +51,7 @@ class Parameters(ParameterManager):
         policy_params_amplitude=0.07,
         decay=5.0,
         local_decay=5.0,
+        local_comp_norm=False,
         base_match_sigma=1.5,
         match_sigma=1.5,
         base_internal_sigma=0.1,
@@ -85,6 +87,10 @@ class Parameters(ParameterManager):
         touch_overload_alpha=1.0,
         credit_hold_steps=0,
         gentle_bonus=0.0,
+        bilateral_lr_gain=0.0,
+        bilateral_window=20,
+        bilateral_lr_step=0.0,
+        bilateral_lr_cap=16.0,
         gentle_limit=1.5,
         gentle_hold=3,
         gentle_relative=False,
@@ -109,6 +115,9 @@ class Parameters(ParameterManager):
         sal_kappa=0.5,
         sal_temp=0.05,
         match_incr_th=0.001,
+        match_incr_inv=0.0,
+        match_incr_inv_comp=False,
+        goal_uniform_fallback=True,
         cum_match_stop_th=1.0,
         predict_lr=0.05,
         epochs=1000,
@@ -179,6 +188,7 @@ class Parameters(ParameterManager):
         self.visual_size = visual_size
         self.visual_pixels = visual_pixels
         self.visual_binary = visual_binary
+        self.visual_gray = visual_gray
         self.somatosensory_size = somatosensory_size
         self.proprioception_size = proprioception_size
         self.policy_size = (grip_policy_dim or grip_hidden) * grip_output
@@ -190,6 +200,7 @@ class Parameters(ParameterManager):
         self.policy_params_amplitude = policy_params_amplitude
         self.decay = decay
         self.local_decay = local_decay
+        self.local_comp_norm = local_comp_norm
         self.base_match_sigma = base_match_sigma
         self.match_sigma = match_sigma
         self.base_internal_sigma = base_internal_sigma
@@ -225,6 +236,12 @@ class Parameters(ParameterManager):
         self.touch_overload_alpha = touch_overload_alpha
         self.credit_hold_steps = credit_hold_steps
         self.gentle_bonus = gentle_bonus
+        # learning rate multiplier at match events followed within bilateral_window steps by contact on both inner finger faces (0 = off)
+        self.bilateral_lr_gain = bilateral_lr_gain
+        self.bilateral_window = bilateral_window
+        # added to the multiplier for each earlier bilateral event in an unbroken run within the episode (a non-bilateral event resets it), up to bilateral_lr_cap
+        self.bilateral_lr_step = bilateral_lr_step
+        self.bilateral_lr_cap = bilateral_lr_cap
         self.gentle_limit = gentle_limit
         self.gentle_hold = gentle_hold
         self.gentle_relative = gentle_relative
@@ -249,6 +266,9 @@ class Parameters(ParameterManager):
         self.sal_kappa = sal_kappa
         self.sal_temp = sal_temp
         self.match_incr_th = match_incr_th
+        self.match_incr_inv = match_incr_inv
+        self.match_incr_inv_comp = match_incr_inv_comp
+        self.goal_uniform_fallback = goal_uniform_fallback
         self.cum_match_stop_th = cum_match_stop_th
         self.predict_lr = predict_lr
         self.epochs = epochs

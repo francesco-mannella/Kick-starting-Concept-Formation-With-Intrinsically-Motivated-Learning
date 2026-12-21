@@ -596,7 +596,7 @@ class Main:
     def reset_model_data(self, controller):
 
         for key in controller.model_data:
-            controller.model_data[key][::] = np.nan if key in ("batch_effort_s", "batch_gentle") else 0
+            controller.model_data[key][::] = np.nan if key in ("batch_effort_s", "batch_gentle") else 1 if key == "event_gain" else 0
 
     def initialize_model_data(self, controller, n_episodes=None):
 
@@ -622,6 +622,7 @@ class Main:
             "batch_effort_s": np.full([n_episodes, self.params.stime], np.nan),
             "batch_gentle": np.full([n_episodes, self.params.stime, 3], np.nan),
             "policy_extra": np.zeros([n_episodes, self.params.stime]),
+            "event_gain": np.ones([n_episodes, self.params.stime]),
             "batch_prim": np.zeros([n_episodes, self.params.stime]),
             "policy_used": np.zeros([n_episodes, self.params.stime, self.params.grip_hidden]),
             "batch_p": np.zeros(
@@ -997,6 +998,10 @@ class Main:
         matches = np.zeros((batch_size, self.params.stime), dtype=bool)
         policy_changed = np.zeros((batch_size, self.params.stime), dtype=bool)
         bsize = batch_size * self.params.action_steps
+        match_inv = self.params.match_incr_inv
+        if self.params.match_incr_inv_comp:
+            # scaled by global competence: near the constant threshold until the agent is competent
+            match_inv *= controller.getCompetenceGrid().mean()
 
         visual_activation = np.zeros((batch_size, self.params.stime))
         goal_activation = np.zeros((batch_size, self.params.stime))
@@ -1114,7 +1119,7 @@ class Main:
                         # When the policy changes, max_match is set to the current value
                         max_match[policy_changed[:, i], i:] = controller.model_data[
                             "match_value"
-                        ][policy_changed[:, i], i:]
+                        ][policy_changed[:, i], i, None]
 
                         # ####### Dataset Filtering
                         # Select time steps when match in internal representation of touch
@@ -1130,10 +1135,14 @@ class Main:
 
                         # Select only timesteps where match increases *globally*
                         # over a certain threshold
-                        mmask[
-                            controller.model_data["match_value"][:, i] - max_match[:, i]
-                            < self.params.match_incr_th
-                        ] = 0
+                        m_now = controller.model_data["match_value"][:, i]
+                        if match_inv > 0:
+                            # threshold inversely proportional to the match at the event
+                            with np.errstate(divide="ignore"):
+                                incr_th = np.where(m_now > 0, np.maximum(self.params.match_incr_th, match_inv / m_now), np.inf)
+                        else:
+                            incr_th = self.params.match_incr_th
+                        mmask[m_now - max_match[:, i] < incr_th] = 0
 
                         if self.params.credit_hold_steps > 0:
                             onset[:, i] = mmask
@@ -1279,6 +1288,24 @@ class Main:
             bonus = np.nan_to_num(controller.model_data["batch_gentle"][..., 2], nan=0.0)
             max_match = max_match + bonus * (max_match > 0)
 
+        if getattr(self.params, "bilateral_lr_gain", 0.0) > 0:
+            # an event is boosted when both inner finger faces touch within the next bilateral_window steps
+            left, right = inner_faces(self.params)
+            ss = controller.model_data["batch_ss"]
+            both = np.minimum((ss[..., left] > 0).sum(-1), (ss[..., right] > 0).sum(-1)) >= self.params.touch_grade_ref
+            c = np.concatenate([np.zeros((len(both), 1)), np.cumsum(both, axis=1)], axis=1)
+            end = np.minimum(np.arange(both.shape[1]) + self.params.bilateral_window, both.shape[1])
+            ahead = c[:, end] - c[:, : both.shape[1]] > 0
+            step = getattr(self.params, "bilateral_lr_step", 0.0)
+            if step > 0:
+                gain, run = controller.model_data["event_gain"], np.zeros(len(both))
+                for i in range(both.shape[1]):
+                    bil = matches[:, i] & ahead[:, i]
+                    run = np.where(bil, run + 1, np.where(matches[:, i], 0, run))
+                    gain[bil, i] = np.minimum(self.params.bilateral_lr_cap, self.params.bilateral_lr_gain + step * (run[bil] - 1))
+            else:
+                controller.model_data["event_gain"][matches & ahead] = self.params.bilateral_lr_gain
+
         return (
             matches,
             max_match,
@@ -1369,6 +1396,7 @@ class Main:
                 "batch_effort_s",
                 "batch_gentle",
                 "policy_extra",
+                "event_gain",
                 "batch_prim",
                 "policy_used",
                 "batch_p",

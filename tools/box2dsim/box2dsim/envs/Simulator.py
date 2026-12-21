@@ -153,7 +153,7 @@ class Box2DSim(object):
 class VisualSensor:
     """Compute the retina state at each ste of simulation"""
 
-    def __init__(self, sim, shape, rng, binary=False, bodies=None):
+    def __init__(self, sim, shape, rng, binary=False, bodies=None, gray=False):
         """
         Args:
 
@@ -162,12 +162,14 @@ class VisualSensor:
             rng (float, float): x and y range in the task space
             binary (bool): one channel, 1 where a drawn body covers the pixel and 0 elsewhere
             bodies (list of str): with binary, the only bodies drawn (None: all visible)
+            gray (bool): one channel, luminance of the colour image
 
         """
 
         self.binary = binary
         self.bodies = None if bodies is None else list(bodies)
-        self.channels = 1 if binary else 3
+        self.gray = gray
+        self.channels = 1 if binary or gray else 3
         self.shape = list(shape)
         self.n_pixels = self.shape[0] * self.shape[1]
 
@@ -197,8 +199,10 @@ class VisualSensor:
 
             (np.ndarray): a rescaled retina state
         """
-        self.retina *= 0
-        canvas = np.zeros(self.shape) if self.binary else self.retina
+        if self.binary:
+            canvas = np.zeros(self.shape)
+        else:
+            canvas = np.zeros(self.shape + [3])
         for name, body in self.sim.visible_bodies.items():
             if self.binary and self.bodies is not None and name not in self.bodies:
                 continue
@@ -226,7 +230,9 @@ class VisualSensor:
         if self.binary:
             self.retina = canvas.reshape(self.shape + [1])
         else:
-            self.retina = np.maximum(0, 1 - (self.retina))
+            self.retina = np.maximum(0, 1 - canvas)
+            if self.gray:
+                self.retina = self.retina @ np.array([[0.299], [0.587], [0.114]])
         return self.retina
 
 

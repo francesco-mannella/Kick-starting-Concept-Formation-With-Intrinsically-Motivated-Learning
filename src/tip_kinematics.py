@@ -18,8 +18,8 @@ J = {"j1": (.876, .897), "j2": (.871, 6.764), "j3": (.871, 12.602), "c11": (1.40
      "c21": (.332, 18.489), "c22": (.332, 21.443), "t1": (1.406, 24.401), "t2": (.332, 24.401)}
 
 
-def tips(joints):
-    """Left and right fingertip positions (..., 2, 2) from joint angles in simulator order; same geometry as the layout lab."""
+def chain(joints):
+    """Points (..., 9, 2) from joint angles in simulator order: j1, j2, wrist, then base, middle and tip of the left and right finger."""
     th = joints[..., [0, 1, 2, 3, 6, 5, 4]]
 
     def turn(v, a):
@@ -30,12 +30,20 @@ def tips(joints):
 
     a1, a2 = th[..., 0], th[..., 0] + th[..., 1]
     a3 = a2 + th[..., 2]
-    wrist = np.array(J["j1"]) + turn(link("j1", "j2"), a1) + turn(link("j2", "j3"), a2)
-    out = []
+    j2 = np.array(J["j1"]) + turn(link("j1", "j2"), a1)
+    wrist = j2 + turn(link("j2", "j3"), a2)
+    out = [np.broadcast_to(J["j1"], wrist.shape), j2, wrist]
     for base, mid, tip, i in (("c21", "c22", "t2", 5), ("c11", "c12", "t1", 3)):
         b = a3 + th[..., i]
-        out.append(wrist + turn(link("j3", base), a3) + turn(link(base, mid), b) + turn(link(mid, tip), b + th[..., i + 1]))
+        out.append(wrist + turn(link("j3", base), a3))
+        out.append(out[-1] + turn(link(base, mid), b))
+        out.append(out[-1] + turn(link(mid, tip), b + th[..., i + 1]))
     return np.stack(out, -2)
+
+
+def tips(joints):
+    """Left and right fingertip positions (..., 2, 2); same geometry as the layout lab."""
+    return chain(joints)[..., [5, 8], :]
 
 
 def separation(x, size, seed, groups, rng):

@@ -6,10 +6,10 @@ grasp3t, three sizes at 16.14,6.2, rotations 0/22.5/45 deg, 24 px binary fovea; 
 
 | item | value |
 |---|---|
-| report written | 2026-12-09 07:30 |
+| report written | 2026-12-09 12:05 |
 | machine | istc-alienwareaurorar6 |
 | python | 3.12.3 |
-| code at report time | e1d69cb905bd061eac276d98206a5c8da105e169 (grasp3t) |
+| code at report time | b11de458423293b9f804878cc280ea316987f750 (grasp3t) |
 | uncommitted changes in src/ and tools/ | none |
 | root | /home/fmannella/tmp/kss/report_mirror/sig1ema1prune01 |
 | analysis outputs | /home/fmannella/tmp/kss/sig1ema1prune01/sweep/analysis |
@@ -54,7 +54,7 @@ python launch_fig567.py --root experiments/yoked/sig1ema1prune01 --seeds 100-109
 | parasite_106 | active + yoked | done | 1499 |
 | parasite_107 | active + yoked | done | 1499 |
 | parasite_108 | active + yoked | done | 1499 |
-| parasite_109 | active + yoked | done | 250 |
+| parasite_109 | active + yoked | done | 1499 |
 | former_100 | former-yoked | done | 1499 |
 | former_101 | former-yoked | done | 1499 |
 | former_102 | former-yoked | done | 1499 |
@@ -355,7 +355,7 @@ python launch_fig567.py --root experiments/yoked/sig1ema1prune01 --seeds 100-109
 ## Notes
 
 - Ran on RunPod (pod b0x01cr3a1x84h, /workspace/home/kss/repo) from 2026-12-07 16:07 pod time via pipeline.sh/run.sh; options from /workspace/home/kss/opts.sh. Commands reconstructed from run.sh (OPTS expanded).
-- Report written on server from a mirror (~/tmp/kss/report_mirror/sig1ema1prune01: last main.dump.npy and status per run) of the laptop copy ~/tmp/kss/sig1ema1prune01/sweep (copy job stopped at about 93%; logs/, reports/, scripts/ not copied). Code line: the 'code at report time' row is the server grasp3t worktree (same commit e1d69cb as the laptop), not the pod checkout.
+- Report written on server from a mirror (~/tmp/kss/report_mirror/sig1ema1prune01: last main.dump.npy and status per run) of the laptop copy ~/tmp/kss/sig1ema1prune01/sweep (first copy stopped at about 93% on 2026-12-08, completed on 2026-12-09 including logs/, reports/, scripts/). Code line: the 'code at report time' row is the server grasp3t worktree, not the pod checkout.
 - policy_prune 0.1 is the params.py default (not passed as an option). CTI computed offline (cti_offline.py, every 250 epochs), not during training.
-- Incomplete copy: parasite_109 has checkpoints only up to 000250 (000300-001499 folders empty, 000250 without data.npy/weights.npy); its status file says done, so the run finished on the pod. The other 19 runs have all 31 checkpoints.
+- Copy completed 2026-12-09 from the restarted pod (6b74nx6i0donni, network volume 91w3f7ab70): pod and laptop copy verified identical (rsync dry run, 0 files differing); the pod was then stopped.
 - Report produced after the fact on 2026-12-09 by the server session; the pod pipeline did not write one.
