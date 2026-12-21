@@ -17,7 +17,7 @@ cd $CODE/src; mkdir -p $ROOT
 [ -f $ROOT/runs.db ] || $PY -c "import sqlite3,sys; sqlite3.connect(sys.argv[1]).execute('PRAGMA journal_mode=WAL')" $ROOT/runs.db
 M(){ echo "$(date '+%F %T') $*" >> $P; }
 stage(){ # stage SEEDS STAGE
-  $PY launch_fig567.py --root $ROOT --seeds $1 --epochs $EPOCHS --pretrain-epoch $LAST --stages $2 --max-parallel 5 "${OPTS[@]}" >> $ROOT/launch_$2_$1.out 2>&1
+  $PY launch_fig567.py --root $ROOT --seeds $1 --epochs $EPOCHS --pretrain-epoch $LAST --stages $2 --max-parallel 10 "${OPTS[@]}" >> $ROOT/launch_$2_$1.out 2>&1
   for s in $(seq ${1%-*} ${1#*-}); do n=$(printf parasite_%03d $s); [ $2 != parasite ] || grep -q '"visual_gray": true' $ROOT/$n/sim.log || { M "$ROLE $n is NOT gray, stop"; exit 1; }
     [ $2 != parasite ] || grep -q '"predictor_dup_mean": true' $ROOT/$n/sim.log || { M "$ROLE $n has no predictor_dup_mean, stop"; exit 1; }; done
   if grep -qE " (failed|blocked) " $ROOT/progress.txt; then M "$ROLE $2 FAILED: $(grep -E ' (failed|blocked) ' $ROOT/progress.txt | tr '\n' ';')"; exit 1; fi
@@ -74,7 +74,7 @@ for s in $(range $SEEDS_PEER); do rsync -a $PEER_HOST:$PEER_ROOT/former_$s $PEER
 $PY $PIPE/lib/merge_roots.py $ROOT $ST > $ROOT/merge.out 2>&1; M "m2 merged mind1 db (exit $?)"
 $PY plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures > $ROOT/fig567.out 2>&1; M "m2 FIGS 5-8 exit $?"
 $PY plot_early_learning.py --db $ROOT/runs.db --out $ROOT/figures > $ROOT/fig9.out 2>&1; M "m2 FIG 9 exit $?"
-CMD1="python launch_fig567.py --root $ROOT --seeds <$SEEDS_MAIN on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST> --epochs $EPOCHS --pretrain-epoch $LAST --stages parasite --max-parallel 5 ${OPTS[*]}"
+CMD1="python launch_fig567.py --root $ROOT --seeds <$SEEDS_MAIN on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST> --epochs $EPOCHS --pretrain-epoch $LAST --stages parasite --max-parallel 10 ${OPTS[*]}"
 CMD2="${CMD1/--stages parasite/--stages former}"
 ROPT=(); for ((i=1; i<${#OPTS[@]}; i+=2)); do ROPT+=(--option "${OPTS[$i]}"); done
 $PY sweep_report.py $COMMON --name "$NAME" --desc "$DESC" "${ROPT[@]}" --command "$CMD1" --command "$CMD2" \
