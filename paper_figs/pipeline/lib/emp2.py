@@ -90,5 +90,7 @@ if __name__ == "__main__":
         if nd % 10 == 9:
             print("forced", nd + 1, "/ 100", round(time.time() - t0), "s", flush=True)
     out.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(out / f"emp2_{seed}_{epoch:06d}_{chunk}.npz", idx=a.idx, e_free=e_free, p_free=p_free, node0=node0, E=np.array(E, dtype=np.int8), P=np.array(P, dtype=np.float32), ctx=a.ds.context.values, rot0=a.ds.rot0.values, stime=stime)
+    tmp = out / f"tmp_{seed}_{epoch:06d}_{chunk}.npz"
+    np.savez_compressed(tmp, idx=a.idx, e_free=e_free, p_free=p_free, node0=node0, E=np.array(E, dtype=np.int8), P=np.array(P, dtype=np.float32), ctx=a.ds.context.values, rot0=a.ds.rot0.values, stime=stime)
+    tmp.rename(out / f"emp2_{seed}_{epoch:06d}_{chunk}.npz")
     print("EMP2 DONE", flush=True)

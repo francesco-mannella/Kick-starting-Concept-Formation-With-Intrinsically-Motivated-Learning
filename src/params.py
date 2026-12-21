@@ -32,7 +32,6 @@ class Parameters(ParameterManager):
         map_winner="anchored",
         map_update="ema",
         map_ema_eta=1.0,
-        visual_goal_frame=False,
         policy_update="ema",
         policy_ema_eta=1.0,
         internal_size=100,
@@ -183,8 +182,6 @@ class Parameters(ParameterManager):
         self.map_winner = map_winner
         self.map_update = map_update
         self.map_ema_eta = map_ema_eta
-        # visual map learns at match events, from the one frame that best matches the achieved goal, instead of from all frames before each goal selection
-        self.visual_goal_frame = visual_goal_frame
         self.policy_update = policy_update
         self.policy_ema_eta = policy_ema_eta
         self.internal_size = internal_size

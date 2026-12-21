@@ -3,12 +3,12 @@
 # m1 trains SEEDS_PEER; m2 trains SEEDS_MAIN, pulls and merges the peer runs, runs the sweep analyses, figures and report.
 ROLE=${1:?m1 or m2}
 source "$(dirname "$0")/config.sh"
-EPOCHS=${EPOCHS:-1500}; LAST=$((EPOCHS-1)); SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
+EPOCHS=${EPOCHS:-1500}; LAST=$((EPOCHS-1))
 ALL=${SEEDS_MAIN%-*}-${SEEDS_PEER#*-}
 range(){ seq ${1%-*} ${1#*-}; }
 ROOT=$SWEEP; P=$STUDY/runs/pipeline.log; PEER_ROOT=$PEER_STUDY/runs/sweep; PEER_LOG=$PEER_STUDY/runs/pipeline.log
-NAME="gray visual input with arm and gripper, competence update averaged over repeated goals, corrected competence kernel"
-DESC="As knorm2sigma3inv001gfb, the paper's sweep, except for the visual input: 24x24 grayscale fovea (luminance 0.299 R, 0.587 G, 0.114 B of the colour image, white background, all visible bodies, arm about 0.7, object about 0.11) instead of the binary object-only retina (visual_gray=True, visual_binary=False), the competence update, which averages the values of a goal repeated in the batch instead of keeping the last one (predictor_dup_mean=True), and the kernel of the global competence, whose weights now sum to 1 for each node (before, nodes near the border of the grid counted too much), with the competence gain raised from 5 to 6 (decay=6.0) to keep the previous level of competence. Seeds $SEEDS_MAIN trained on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST. Analyses by the rebuilt scripts: switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN."
+NAME="gray visual input with arm and gripper, competence update averaged over repeated goals, corrected competence kernel, one-frame visual update"
+DESC="As knorm2sigma3inv001gfb, the paper's sweep, except for the visual input: 24x24 grayscale fovea (luminance 0.299 R, 0.587 G, 0.114 B of the colour image, white background, all visible bodies, arm about 0.7, object about 0.11) instead of the binary object-only retina (visual_gray=True, visual_binary=False), the competence update, which averages the values of a goal repeated in the batch instead of keeping the last one (predictor_dup_mean=True), and the kernel of the global competence, whose weights now sum to 1 for each node (before, nodes near the border of the grid counted too much), with the competence gain raised from 5 to 6 (decay=6.0) to keep the previous level of competence, and the visual map update, which now learns only at match events, from the one frame that selected the goal (among the frames whose winner was the goal, the closest to its prototype), modulated by the match like the other maps, instead of from all 25 frames before each goal selection. Seeds $SEEDS_MAIN trained on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST. Analyses by the rebuilt scripts: switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN."
 OPTS=(-o 'local_comp_norm=True' -o 'local_decay=2.0' -o 'internal_sigma=3.0' -o 'policy_prune=0.0' -o 'map_update="ema"' -o 'map_ema_eta=1.0' -o 'policy_update="ema"' -o 'policy_ema_eta=1.0'
   -o 'obj_set="grasp3t"' -o 'obj_pos_kind={"still":[16.14,6.2],"movable":[16.14,6.2],"controllable":[16.14,6.2]}'
   -o 'obj_stretch_conditions=[1]' -o 'obj_rotation_conditions=[0.0,0.392699,0.785398]' -o 'policy_base_arm=[0.8,-1.3,-1.3]'
@@ -23,8 +23,8 @@ stage(){ # stage SEEDS STAGE
   if grep -qE " (failed|blocked) " $ROOT/progress.txt; then M "$ROLE $2 FAILED: $(grep -E ' (failed|blocked) ' $ROOT/progress.txt | tr '\n' ';')"; exit 1; fi
 }
 gain(){ # gain SEEDS
-  $PY gain_offline.py --root $ROOT --seeds $1 --every 250 --parallel 4 > $ROOT/gain_$1.out 2>&1; M "$ROLE gain exit $?"
-  $PY gain_offline.py --root $ROOT --seeds $1 --every 50 --early 500 --parallel 4 > $ROOT/early_$1.out 2>&1; M "$ROLE early exit $?"
+  $PY gain_offline.py --root $ROOT --seeds $1 --every 250 --parallel ${NPROC_GAIN:-8} > $ROOT/gain_$1.out 2>&1; M "$ROLE gain exit $?"
+  $PY gain_offline.py --root $ROOT --seeds $1 --every 50 --early 500 --parallel ${NPROC_GAIN:-8} > $ROOT/early_$1.out 2>&1; M "$ROLE early exit $?"
 }
 wait_m1(){ until ssh $SSHO $PEER_HOST "grep -q '$1' $PEER_LOG" 2>/dev/null; do
   ssh $SSHO $PEER_HOST "grep -q 'm1 .* FAILED' $PEER_LOG" 2>/dev/null && { M "m2 stop: peer failed"; exit 1; }; sleep 120; done; }
@@ -39,6 +39,8 @@ fi
 
 S=$SEEDS_MAIN
 M "m2 start"; stage $S parasite; M "m2 ACTIVE DONE"
+# the formers train while the active analyses run
+stage $S former & FORMER=$!
 wait_m1 "m1 ACTIVE DONE"
 for s in $(range $SEEDS_PEER); do rsync -a $PEER_HOST:$PEER_ROOT/parasite_$s $ROOT/; done; M "m2 pulled mind1 active runs"
 COMMON="--root $ROOT --out $ROOT/analysis --seeds $ALL --epoch $LAST --id $ID --parallel 2"
@@ -61,7 +63,7 @@ $PY affordance_page.py --root $ROOT/analysis/aff_records --out $ROOT/analysis --
   --name "$NAME" --desc "$DESC" --date $(date +%F) --sigma 3 --maps 'ema 1' >> $ROOT/analysis_aff.out 2>&1; M "m2 aff page exit $?"
 $PY affordance_verify.py --dir $ROOT/analysis/aff_records --entry $ROOT/analysis/artifact/aff/entry.json >> $ROOT/analysis_aff.out 2>&1; M "m2 aff verify exit $?"
 M "m2 ACTIVE ANALYSES DONE"
-stage $S former; M "m2 FORMER DONE"
+wait $FORMER || { M "m2 former FAILED"; exit 1; }; M "m2 FORMER DONE"
 $PY plot_fig567.py --db $ROOT/runs.db --out $ROOT/figures --only 5 6 > $ROOT/fig567.out 2>&1
 gain $S; M "m2 GAIN DONE"
 wait_m1 "m1 GAIN DONE"
@@ -77,5 +79,5 @@ CMD2="${CMD1/--stages parasite/--stages former}"
 ROPT=(); for ((i=1; i<${#OPTS[@]}; i+=2)); do ROPT+=(--option "${OPTS[$i]}"); done
 $PY sweep_report.py $COMMON --name "$NAME" --desc "$DESC" "${ROPT[@]}" --command "$CMD1" --command "$CMD2" \
   --note "seeds $SEEDS_MAIN trained on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST; peer runs (with their gain values) copied over and its runs.db merged with merge_roots.py before Figs 5-9" \
-  --note "code: $(git -C $CODE rev-parse --short HEAD 2>/dev/null || echo unknown)" > $ROOT/report.out 2>&1
+  --note "code: $(git -C $CODE rev-parse --short HEAD 2>/dev/null || echo unknown)${TRAIN_CODE:+; runs trained with $TRAIN_CODE}" > $ROOT/report.out 2>&1
 M "m2 report exit $?"; M "ALL DONE"

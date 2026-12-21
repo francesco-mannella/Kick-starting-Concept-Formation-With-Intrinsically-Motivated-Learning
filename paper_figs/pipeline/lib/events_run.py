@@ -61,7 +61,9 @@ def job(stage, seed, epoch):
         out["lost_episode_window"] = (out["e_same_episode"] - out["e_other_episode"]) / e if e > 0 else np.nan
         out["lost_restricted"] = out["e_same_restricted"] - out["e_other_restricted"]
         out["old_gain_lost"] = (gain["same"] - gain["other"]) / gain["own"]
-        path.write_text(json.dumps({k: (v if isinstance(v, (str, int)) else float(v)) for k, v in out.items()}))
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({k: (v if isinstance(v, (str, int)) else float(v)) for k, v in out.items()}))
+        tmp.rename(path)
         if len(sys.argv) > 1:
             print(out)
     return name, epoch

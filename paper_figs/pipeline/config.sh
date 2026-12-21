@@ -6,6 +6,8 @@ export STUDY
 # name of the sweep in reports, pages and temporary files
 ID=${ID:-knorm2sigma3inv001gfbgraydup}
 SWEEP=$STUDY/runs/sweep
+# trained and replayed on MAIN_HOST and on PEER_HOST
+SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
 export SEEDS=${SEEDS:-100-119}
 seed_list(){ local p; for p in ${SEEDS//,/ }; do seq ${p%-*} ${p#*-}; done; }
 AN=$STUDY/analyses
@@ -18,6 +20,8 @@ need_demo(){ : "${DEMO_SEED:?run 09_choose_demo.sh, or export the demo choice}";
 MAIN_HOST=mind2
 PEER_HOST=mind1
 EXTRA_HOST=davide
+# empowerment replays (step 40) of these seeds run on EXTRA_HOST, sent there from MAIN_HOST by 26_emp_extra.sh; empty: none
+EMP_EXTRA=${EMP_EXTRA-100-104,110-114}
 # relative to the peer's home
 PEER_STUDY=${PEER_STUDY:-${STUDY#$HOME/}}
 SSHO="-o BatchMode=yes -o ConnectTimeout=8"

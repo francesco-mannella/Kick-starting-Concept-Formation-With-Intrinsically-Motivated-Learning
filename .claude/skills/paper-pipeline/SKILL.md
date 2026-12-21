@@ -34,6 +34,8 @@ without adding up their memory limits.
 | `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S2e, S3 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
 | `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep`, demo choice | always | 1 min |
 | `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records`, demo choice | always | minutes |
+| `25_replays.sh` | nothing itself: the replays of 30, 40 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | about 4 h for 20 seeds with davide |
+| `26_emp_extra.sh` | nothing itself: empowerment chunks of `EMP_EXTRA` (100-104, 110-114) on davide, sent from and copied back to mind2 | `runs/sweep` | missing chunks only | about 4.5 h |
 | `30_learning.sh` | Figs 6, S1 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
 | `40_empowerment.sh` | Fig 7 | `analyses/emp/mind2/out2` | missing chunks only | 1-2 min; many hours from empty |
 | `50_entropy.sh` | Fig 8 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
@@ -54,18 +56,30 @@ Figs 4 and 5 come out at twice the pixel size of the files now in the paper.
 
 ## Running the sweep again
 Settings: `OPTS` in `00_sweep.sh` (gray input, `predictor_dup_mean=True`, `decay=6.0`), seeds 100-119, 1500 epochs. Always a new `STUDY` folder.
+The visual map learns only at match events, from the one frame that selected the goal (no switch; studies before this rule used all 25 frames).
+
+Whole pipeline, one call per machine (log `runs/all.log`, outputs `runs/all_<step>.out`); steps by hand as below.
+
+    STUDY=$HOME/tmp/kss/<new> ./all.sh m1      # mind1: 00, 25, reset training of its seeds
+    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 26 in the background, 00, 09-20, 25, 30-60, reset training, 70, 80, numbers
+
 Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if the settings change.
 
     # on mind1, in paper_figs/pipeline of its clone
-    STUDY=$HOME/tmp/kss/<new> ./00_sweep.sh m1
+    export STUDY=$HOME/tmp/kss/<new>
+    ./00_sweep.sh m1 && ./25_replays.sh m1
     # on mind2
     export STUDY=$HOME/tmp/kss/<new>
     ./00_sweep.sh m2
     ./09_choose_demo.sh        # look at the candidates, then continue
+    ./25_replays.sh m2         # waits for mind1, copies its files, replays here what is missing
     ./10_demo_policymap.sh; ./20_types.sh; ./30_learning.sh; ./40_empowerment.sh; ./50_entropy.sh; ./60_early.sh
     TRAIN=100-119 ./70_reset.sh
     ./80_supp.sh; ./report_numbers.sh
 
+- `25_replays.sh` is optional: without it 30, 40 and 50 replay everything on mind2 (about 22 h for 20 seeds). It decides by file
+  counts (per seed 21 event files, 24 empowerment chunks, 9 entropy records), logs in `runs/replays.log`, and stops if the two
+  machines run different commits. Processes on each machine: empowerment 12, events 3, entropy records 2 (more were killed).
 - `SEEDS_MAIN` (100-109) and `SEEDS_PEER` (110-119) must be contiguous, main first.
 - Both machines need `OMP_NUM_THREADS=1` (set in `config.sh`) and ssh from mind2 to the peer.
 - Smoke test of 00: `STUDY=$HOME/tmp/kss/<new smoke folder> EPOCHS=20 SEEDS_MAIN=100-100 SEEDS_PEER=101-101` on both machines. Steps 09-80 read

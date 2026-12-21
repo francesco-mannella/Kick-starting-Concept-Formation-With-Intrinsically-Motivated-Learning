@@ -580,33 +580,11 @@ class SMController:
 
         local_sigma_effect = local_sigma[match_ind]
 
-        # Condition modulation uses policy_selection_steps and competence
-        # statistics of the goal selected at timestep i.
-        cond_ind = np.zeros(match_ind.shape, dtype=np.bool)
-        local_sigma_cond = np.zeros(local_sigma.shape)
-        cgoals_cond = np.zeros(cgoals.shape)
-        goals_cond = np.zeros(goals.shape)
-        lr_cond = np.zeros(local_lr.shape)
-        for i in np.where(policy_changed == 1)[0]:
-            cond_ind[i - self.params.policy_selection_steps : i] = 1
-            local_sigma_cond[i - self.params.policy_selection_steps : i] = local_sigma[
-                i, None
-            ]
-            cgoals_cond[i - self.params.policy_selection_steps : i] = cgoals[i, None]
-            goals_cond[i - self.params.policy_selection_steps : i] = goals[i, None]
-            lr_cond[i - self.params.policy_selection_steps : i] = local_lr[i, None]
-
-        local_sigma_cond = local_sigma_cond[cond_ind]
-        modulate_cond = cgoals_cond[cond_ind]
-
         # update maps
         if n_items > 0:
-            visual_args = (visuals[cond_ind], modulate_cond, goals_cond[cond_ind], lr_cond[cond_ind])
-            if getattr(self.params, "visual_goal_frame", False):
-                frames = self.goal_frames(visuals, goals, match_ind, policy_changed)
-                visual_args = (visuals[frames], modulate_effect, goals[match_ind], local_lr[match_ind])
-                local_sigma_cond = local_sigma_effect
-            self.stm_v.update_params(sigma=local_sigma_cond)
+            # visual map: at each match event, the one frame that selected the goal
+            frames = self.goal_frames(visuals, goals, match_ind, policy_changed)
+            self.stm_v.update_params(sigma=local_sigma_effect)
             self.stm_ss.update_params(sigma=local_sigma_effect)
             self.stm_p.update_params(sigma=local_sigma_effect)
             self.stm_a.update_params(sigma=local_sigma_effect)
@@ -637,15 +615,15 @@ class SMController:
                 )
             w_v = w_ss = w_p = w_a = None
             if self.params.saliency and sal_store is not None:
-                g_c = goals_cond[cond_ind]
+                g_c = goals[match_ind]
                 anchor_v = g_c / np.maximum(g_c.max(axis=1, keepdims=True), 1e-12)
-                w_v = (sal_store[cond_ind, 0] + self.params.sal_gamma * anchor_v).argmax(axis=1)
+                w_v = (sal_store[frames, 0] + self.params.sal_gamma * anchor_v).argmax(axis=1)
                 w_ss = sal_cw[match_ind, 1]
                 w_p = sal_cw[match_ind, 2]
                 w_a = sal_cw[policy_sel, 3]
             curr_loss = (
                 self.update_sensory_map(
-                    self.stm_v, *visual_args, winners=w_v
+                    self.stm_v, visuals[frames], modulate_effect, goals[match_ind], local_lr[match_ind], winners=w_v
                 ),
                 self.update_sensory_map(
                     self.stm_ss, ssensories[match_ind], modulate_effect, goals[match_ind], local_lr[match_ind], winners=w_ss
