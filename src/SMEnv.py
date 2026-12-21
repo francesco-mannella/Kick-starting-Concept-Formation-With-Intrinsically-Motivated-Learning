@@ -50,6 +50,7 @@ class SMEnv:
         self.b2d_env.fovea_pixel_side = getattr(params, "visual_pixels", 10)
         self.b2d_env.fovea_binary = getattr(params, "visual_binary", False)
         self.b2d_env.fovea_gray = getattr(params, "visual_gray", False)
+        self.b2d_env.fovea_encoding = getattr(params, "visual_encoding", "")
         if self.b2d_env.fovea_gray and self.b2d_env.fovea_binary:
             raise ValueError("visual_gray and visual_binary exclude each other")
         expected = self.b2d_env.fovea_pixel_side ** 2 * (1 if self.b2d_env.fovea_binary or self.b2d_env.fovea_gray else 3)

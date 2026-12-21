@@ -150,10 +150,42 @@ class Box2DSim(object):
 # ------------------------------------------------------------------------------
 
 
+def zscore_image(img):
+    # offset and gain only set the grey levels of the drawn maps: map winners do not depend on them
+    return 0.7 + 0.15 * (img - img.mean()) / (img.std() + 1e-9)
+
+
+def gabor_bank(side=7, sigma=1.2, wavelength=4.0, orientations=4):
+    r = np.arange(side) - side // 2
+    x, y = np.meshgrid(r, r)
+    envelope = np.exp(-(x**2 + y**2) / (2 * sigma**2))
+    bank = []
+    for theta in np.arange(orientations) * np.pi / orientations:
+        phase = 2 * np.pi * (x * np.cos(theta) + y * np.sin(theta)) / wavelength
+        for wave in (np.cos(phase), np.sin(phase)):
+            kernel = envelope * wave
+            kernel -= envelope * kernel.sum() / envelope.sum()
+            bank.append(kernel / np.linalg.norm(kernel))
+    return bank
+
+
+GABOR_BANK = gabor_bank()
+
+
+def gabor_image(img):
+    """Gabor energy summed over orientations, divided by its local mean amplitude (0 on uniform regions)."""
+    energy = sum(cv2.filter2D(img, -1, k, borderType=cv2.BORDER_REPLICATE) ** 2 for k in GABOR_BANK)
+    pool = np.sqrt(cv2.GaussianBlur(energy, (9, 9), 2.5))
+    return 0.5 * np.sqrt(energy) / (pool + 0.1)
+
+
+ENCODINGS = {"": None, "zscore": zscore_image, "gabor": gabor_image}
+
+
 class VisualSensor:
     """Compute the retina state at each ste of simulation"""
 
-    def __init__(self, sim, shape, rng, binary=False, bodies=None, gray=False):
+    def __init__(self, sim, shape, rng, binary=False, bodies=None, gray=False, encoding=""):
         """
         Args:
 
@@ -163,12 +195,14 @@ class VisualSensor:
             binary (bool): one channel, 1 where a drawn body covers the pixel and 0 elsewhere
             bodies (list of str): with binary, the only bodies drawn (None: all visible)
             gray (bool): one channel, luminance of the colour image
+            encoding (str): with gray, "zscore" or "gabor" transform of the luminance image ("": none)
 
         """
 
         self.binary = binary
         self.bodies = None if bodies is None else list(bodies)
         self.gray = gray
+        self.encode = ENCODINGS[encoding]
         self.channels = 1 if binary or gray else 3
         self.shape = list(shape)
         self.n_pixels = self.shape[0] * self.shape[1]
@@ -233,6 +267,8 @@ class VisualSensor:
             self.retina = np.maximum(0, 1 - canvas)
             if self.gray:
                 self.retina = self.retina @ np.array([[0.299], [0.587], [0.114]])
+                if self.encode is not None:
+                    self.retina = self.encode(self.retina[:, :, 0])[:, :, None]
         return self.retina
 
 

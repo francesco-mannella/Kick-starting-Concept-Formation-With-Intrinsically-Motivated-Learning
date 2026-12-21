@@ -41,6 +41,7 @@ class Parameters(ParameterManager):
         visual_pixels=10,
         visual_binary=False,
         visual_gray=False,
+        visual_encoding="zscore",
         somatosensory_size=40,
         proprioception_size=5,
         num_objects=4,
@@ -190,6 +191,8 @@ class Parameters(ParameterManager):
         self.visual_pixels = visual_pixels
         self.visual_binary = visual_binary
         self.visual_gray = visual_gray
+        # transform of the gray retina: "zscore", "gabor" or "" (none); no effect on colour and binary retinas
+        self.visual_encoding = visual_encoding
         self.somatosensory_size = somatosensory_size
         self.proprioception_size = proprioception_size
         self.policy_size = (grip_policy_dim or grip_hidden) * grip_output
