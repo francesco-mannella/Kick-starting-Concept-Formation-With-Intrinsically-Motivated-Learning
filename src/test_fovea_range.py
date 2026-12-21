@@ -5,6 +5,9 @@ from params import Parameters
 from SMEnv import SMEnv
 
 
+COLOUR = dict(visual_gray=False, visual_size=300)
+
+
 def make(**kw):
     return SMEnv(0, Parameters(obj_stretch_conditions=[1], obj_rotation_conditions=[0.0], **kw))
 
@@ -28,18 +31,18 @@ def test_default_scale():
 def test_doubled_scale():
     env = make(fovea_range=8.0)
     assert np.allclose(env.b2d_env.fovea.scale, [0.8, 0.8]) and env.b2d_env.fovea.shape == [10, 10]
-    assert env.reset(world=2)["VISUAL_SENSORS"].shape == (10, 10, 3)
+    assert env.reset(world=2)["VISUAL_SENSORS"].shape == (10, 10, 1)
 
 
 def test_object_looks_smaller():
-    a, b = visual(make()), visual(make(fovea_range=8.0))
+    a, b = visual(make(**COLOUR)), visual(make(fovea_range=8.0, **COLOUR))
     covered = lambda v: float((v.min(axis=-1) < 0.99).mean())
     assert not np.array_equal(a, b)
     assert covered(b) < covered(a), (covered(a), covered(b))
 
 
 def binary(**kw):
-    return make(visual_pixels=24, visual_binary=True, visual_size=576, fovea_range=8.0, **kw)
+    return make(visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576, fovea_range=8.0, **kw)
 
 
 def test_binary_retina():
@@ -55,7 +58,7 @@ def test_binary_retina_draws_only_objects():
 
 
 def test_visual_size_must_match():
-    for kw in ({"visual_pixels": 24, "visual_binary": True}, {"visual_size": 576}):
+    for kw in ({"visual_pixels": 24}, {"visual_pixels": 24, "visual_binary": True, "visual_gray": False}, {"visual_size": 576}):
         try:
             make(**kw)
         except ValueError:
@@ -68,7 +71,7 @@ def gray(visual_encoding="", **kw):
 
 
 def test_gray_retina_is_luminance_of_colour():
-    colour = make(visual_pixels=24, visual_size=1728, fovea_range=8.0)
+    colour = make(visual_pixels=24, visual_gray=False, visual_size=1728, fovea_range=8.0)
     env = gray()
     for world in (1, 4):
         a, b = visual(colour, world=world), visual(env, world=world)
@@ -114,9 +117,9 @@ def test_encodings_transform_the_gray_retina():
 
 
 def test_zscore_is_the_default_of_gray_only():
-    default = make(visual_pixels=24, visual_gray=True, visual_size=576, fovea_range=8.0)
+    default = make(visual_pixels=24, visual_size=576, fovea_range=8.0)
     assert np.allclose(visual(default, world=1), visual(gray(visual_encoding="zscore"), world=1))
-    for kw in (dict(), dict(visual_pixels=24, visual_binary=True, visual_size=576)):
+    for kw in (COLOUR, dict(visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576)):
         assert np.array_equal(visual(make(**kw), world=1), visual(make(visual_encoding="", **kw), world=1))
 
 

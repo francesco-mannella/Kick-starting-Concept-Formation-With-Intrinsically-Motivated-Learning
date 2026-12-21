@@ -20,7 +20,7 @@ def make_params(rot=None):
     rots = ROTS if rot is None else [rot]
     return Parameters(obj_set="grasp3t", obj_pos_kind={k: POS for k in ("still", "movable", "controllable")},
                       obj_stretch_conditions=[1], obj_rotation_conditions=rots, policy_base_arm=[0.8, -1.3, -1.3], policy_base=1.3,
-                      visual_pixels=24, visual_binary=True, visual_size=576, fovea_range=8.0, motor_noise=0.0)
+                      visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576, fovea_range=8.0, motor_noise=0.0)
 
 
 def collect_states(n_episodes=60, steps=100, seed=0):

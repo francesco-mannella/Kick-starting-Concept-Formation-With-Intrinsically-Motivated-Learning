@@ -15,7 +15,7 @@ LEFT_INNER, RIGHT_INNER = slice(10, 20), slice(20, 30)
 def make_env(pos, rot):
     return SMEnv(0, Parameters(obj_set="grasp3", obj_pos_kind={k: list(pos) for k in ("still", "movable", "controllable")},
                                obj_stretch_conditions=[1], obj_rotation_conditions=[float(rot)], touch_overload=1e12,
-                               visual_pixels=24, visual_binary=True, visual_size=576, fovea_range=8.0))
+                               visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576, fovea_range=8.0))
 
 
 def run_cell(args):
