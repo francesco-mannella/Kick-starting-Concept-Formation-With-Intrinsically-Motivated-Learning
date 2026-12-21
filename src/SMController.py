@@ -522,6 +522,20 @@ class SMController:
             ).item()
         return stm.update(data, modulate, winners=winners, anchor=anchor).item()
 
+    def goal_frames(self, visuals, goals, match_ind, policy_changed):
+        """For each match event, index of the frame closest to the goal prototype among the frames that voted for that goal."""
+        n = self.params.policy_selection_steps
+        onsets = np.where(policy_changed)[0]
+        # winners as recorded at goal selection: recomputed ones can differ when two prototypes are nearly equal
+        winners = (self.model_data["v_p"].reshape(-1, 2) @ [self.internal_side, 1]).astype(int)
+        frames = []
+        for i in np.where(match_ind)[0]:
+            start = onsets[onsets <= i][-1] - n
+            goal = goals[i].argmax()
+            voted = start + np.where(winners[start : start + n] == goal)[0]
+            frames.append(voted[self.stm_v.distances(visuals[voted])[:, goal].argmin()])
+        return np.array(frames, dtype=int)
+
     def update(
         self,
         visuals,
@@ -587,6 +601,11 @@ class SMController:
 
         # update maps
         if n_items > 0:
+            visual_args = (visuals[cond_ind], modulate_cond, goals_cond[cond_ind], lr_cond[cond_ind])
+            if getattr(self.params, "visual_goal_frame", False):
+                frames = self.goal_frames(visuals, goals, match_ind, policy_changed)
+                visual_args = (visuals[frames], modulate_effect, goals[match_ind], local_lr[match_ind])
+                local_sigma_cond = local_sigma_effect
             self.stm_v.update_params(sigma=local_sigma_cond)
             self.stm_ss.update_params(sigma=local_sigma_effect)
             self.stm_p.update_params(sigma=local_sigma_effect)
@@ -626,7 +645,7 @@ class SMController:
                 w_a = sal_cw[policy_sel, 3]
             curr_loss = (
                 self.update_sensory_map(
-                    self.stm_v, visuals[cond_ind], modulate_cond, goals_cond[cond_ind], lr_cond[cond_ind], winners=w_v
+                    self.stm_v, *visual_args, winners=w_v
                 ),
                 self.update_sensory_map(
                     self.stm_ss, ssensories[match_ind], modulate_effect, goals[match_ind], local_lr[match_ind], winners=w_ss
