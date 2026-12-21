@@ -15,6 +15,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!paper_figs/pipeline/lib/
 lib64/
 parts/
 sdist/

@@ -9,11 +9,12 @@ Scripts: `paper_figs/pipeline/`. Paths, machines and limits: `config.sh` (shell)
 Figures 1 and 2 are hand-drawn and not covered. This skill does not edit paper text.
 
 ## Where things are
-- Main machine mind2, peer mind1 (seeds 105-109), extra davide. From the desktop use `rssh <host> <scriptfile>`.
-- Data: `$STUDY` = `~/tmp/kss/gray_study` on mind2.
-  `runs/sweep` (20 runs and their analyses), `analyses/` (cached reset, empowerment, entropy), `rebuild/` (pipeline output),
-  `figures/` (tables of the published figures; do not overwrite), `env.txt` (package versions), `MANIFEST.tsv`.
-- Code: by default the repo holding the scripts. Override with `CODE=...`.
+- Main machine mind2 (seeds 100-109), peer mind1 (seeds 110-119), extra davide. From the desktop use `rssh <host> <scriptfile>`.
+- Data: `$STUDY` on mind2; it has no default, export it before every step (`export STUDY=$HOME/tmp/kss/<name>`).
+  `runs/sweep` (40 run folders and their analyses), `analyses/` (cached reset, empowerment, entropy), `rebuild/` (pipeline output).
+- Old studies, trained without `predictor_dup_mean`: `gray_study` (seeds 100-109) and `gray_combined` (seeds 100-119, the figures
+  of the paper before the new sweep). Never write into them or merge them with runs of the present code.
+- Code: the repo holding the scripts (override with `CODE=...`). On each machine use a clean clone of `main` at the same commit.
 
 ## Before any heavy step
 1. `./usage.sh`: cores, load, memory on the three machines.
@@ -29,18 +30,19 @@ without adding up their memory limits.
 | step | makes | reads | recomputes when | time |
 |---|---|---|---|---|
 | `00_sweep.sh m1` on mind1, then `00_sweep.sh m2` on mind2 | runs, gains, sweep tables | nothing | always | about a day |
-| `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep` | always | 1 min |
-| `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records` | always | minutes |
-| `30_learning.sh` | Figs 6, S1 | checkpoints, `analysis/events_lost` | replays only if fewer than 210 results | 1-2 min; hours with replays |
+| `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S2e, S3 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
+| `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep`, demo choice | always | 1 min |
+| `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records`, demo choice | always | minutes |
+| `30_learning.sh` | Figs 6, S1 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
 | `40_empowerment.sh` | Fig 7 | `analyses/emp/mind2/out2` | missing chunks only | 1-2 min; many hours from empty |
 | `50_entropy.sh` | Fig 8 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
 | `60_early.sh` | Fig 9 | sweep tables | always | seconds |
-| `70_reset.sh` | Fig 10 | `analyses/reset/*` | only with `TRAIN=` | seconds; hours with training |
-| `80_supp.sh` | Figs S2, S3 | checkpoints | always | 3 min |
+| `70_reset.sh` | Fig 10 | `analyses/reset/*` | trains only with `TRAIN=` | seconds; hours with training |
+| `80_supp.sh` | Figs S2, S3 | checkpoints, demo choice | always | 3 min |
 | `report_numbers.sh` | values quoted in the text | all of the above | always | 10 s |
 | `DOCS=<checkout> 90_export.sh` | copies figures into the paper | `rebuild/` | always | seconds |
 
-Run 10-80 from `paper_figs/pipeline` on mind2. 70 needs 60; 30 comes before 80. Times are with cached results.
+Run 09-80 from `paper_figs/pipeline` on mind2. 70 needs 60; 30 comes before 80. In a new study 70 needs `TRAIN=100-119` the first time. Times are with cached results.
 Figs 4 and 5 come out at twice the pixel size of the files now in the paper.
 
 ## Checks
@@ -50,33 +52,40 @@ Figs 4 and 5 come out at twice the pixel size of the files now in the paper.
 - Export and any commit or push: ask first.
 
 ## Running the sweep again
-- Use a new `STUDY` folder; never train into the existing `runs/sweep`.
-- Both machines need the same code, `OMP_NUM_THREADS=1` (set in `config.sh`) and ssh from mind2 to the peer.
-- Smoke test: `STUDY=~/tmp/kss/smoke EPOCHS=20 SEEDS_MAIN=100-100 SEEDS_PEER=105-105`.
+Settings: `OPTS` in `00_sweep.sh` (gray input, `predictor_dup_mean=True`), seeds 100-119, 1500 epochs. Always a new `STUDY` folder.
+Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if the settings change.
+
+    # on mind1, in paper_figs/pipeline of its clone
+    STUDY=$HOME/tmp/kss/<new> ./00_sweep.sh m1
+    # on mind2
+    export STUDY=$HOME/tmp/kss/<new>
+    ./00_sweep.sh m2
+    ./09_choose_demo.sh        # look at the candidates, then continue
+    ./10_demo_policymap.sh; ./20_types.sh; ./30_learning.sh; ./40_empowerment.sh; ./50_entropy.sh; ./60_early.sh
+    TRAIN=100-119 ./70_reset.sh
+    ./80_supp.sh; ./report_numbers.sh
+
+- `SEEDS_MAIN` (100-109) and `SEEDS_PEER` (110-119) must be contiguous, main first.
+- Both machines need `OMP_NUM_THREADS=1` (set in `config.sh`) and ssh from mind2 to the peer.
+- Smoke test of 00: `STUDY=$HOME/tmp/kss/<new smoke folder> EPOCHS=20 SEEDS_MAIN=100-100 SEEDS_PEER=101-101` on both machines. Steps 09-80 read
+  epoch 1499 and cannot be tested with fewer epochs.
 - Viewers, artifacts and settings of the sweep: skill `yoked-control`.
 
 ## Hand choices
-- Fig 3: `DEMO_SEED=100 DEMO_ENV_SEED=317 DEMO_EPISODE=7 DEMO_GOAL=1`.
+- Demo: 09 writes its best candidate to `rebuild/demo_choice/demo_choice.env`, which 10, 20 and 80 read; edit the file, or export
+  `DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL`, to use another. Redo the choice for every new sweep.
+- Fig S3: the episode is chosen by the script; to fix it add `S3_EP=<n>` to the same file.
+- Old study `gray_combined`: `DEMO_SEED=118 DEMO_ENV_SEED=307 DEMO_EPISODE=8 DEMO_GOAL=3 S3_EP=50`.
 - Fig 4: 6 groups, colour variant 2. Fig 5: 8 types.
-- Fig S3: replication 100.
 
 ## Replications and seeds
-`SEEDS` (default `100-109`, also `100-109,110-119`) sets the replications used by steps 30-80 and
-`report_numbers.sh`. Fig 3, Fig 5 and Figs S2e, S3 show replication 100.
+`SEEDS` (default `100-119`; lists such as `100-109,115-119` also work) sets the replications used by steps 09-80 and
+`report_numbers.sh`. Fig 3, Fig 5 and Figs S2e, S3 show the replication of the demo choice.
 
-## New replications merged with the current sweep
-Request: "/paper-pipeline run a new sweep with seeds 110-119 in a separate study folder, then merge it with the
-current gray sweep into a combined folder and redo steps 10-80 on all 20 replications".
+## Adding replications to a finished study
+Only for runs of the same code and settings. Train the new seeds in their own `STUDY` (with `SEEDS_MAIN`, `SEEDS_PEER`), then:
 
-    # on mind1, in paper_figs/pipeline
-    STUDY=$HOME/tmp/kss/gray_s110 SEEDS_MAIN=110-114 SEEDS_PEER=115-119 ./00_sweep.sh m1
-    # on mind2
-    STUDY=$HOME/tmp/kss/gray_s110 PEER_STUDY=tmp/kss/gray_s110 SEEDS_MAIN=110-114 SEEDS_PEER=115-119 ./00_sweep.sh m2
-    NEW=$HOME/tmp/kss/gray_s110 INTO=$HOME/tmp/kss/gray_combined ./05_merge.sh
-    export STUDY=$HOME/tmp/kss/gray_combined SEEDS=100-119
-    ./10_demo_policymap.sh; ./20_types.sh; ./30_learning.sh; ./40_empowerment.sh; ./50_entropy.sh; ./60_early.sh
-    TRAIN=110-119 RESET_DIR=$STUDY/analyses/reset/s110 ./70_reset.sh
-    ./80_supp.sh; ./report_numbers.sh
+    STUDY=<finished study> NEW=<study of the new seeds> INTO=<new combined folder> ./05_merge.sh
+    export STUDY=<new combined folder> SEEDS=<all seeds>
 
-The new replications need their event replays, empowerment chunks, entropy records and reset training:
-many hours. `05_merge.sh` copies about 30 GB and leaves both sources as they are.
+then 09-80 as above, with `TRAIN=<new seeds>` for 70. `05_merge.sh` copies about 30 GB and leaves both sources as they are.

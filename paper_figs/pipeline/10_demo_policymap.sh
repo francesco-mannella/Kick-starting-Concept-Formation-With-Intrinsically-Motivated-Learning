@@ -1,10 +1,14 @@
 #!/bin/bash
 # Fig 3 (demo episode) and Fig 4 (policy map)
 source "$(dirname "$0")/config.sh"
-DEMO_SEED=${DEMO_SEED:-100} DEMO_ENV_SEED=${DEMO_ENV_SEED:-317} DEMO_EPISODE=${DEMO_EPISODE:-7} DEMO_GOAL=${DEMO_GOAL:-1}
+need_demo; : "${DEMO_ENV_SEED:?}" "${DEMO_EPISODE:?}" "${DEMO_GOAL:?}"
 set -e
 n=parasite_$(printf %03d $DEMO_SEED)
 ck=$SWEEP/analysis/demos_work/seed_$DEMO_SEED/$n/simulations/$n/storage/final_ckpt
+tag=s${DEMO_SEED}_e${DEMO_ENV_SEED}_ep${DEMO_EPISODE}_g${DEMO_GOAL}
+[ ! -d $OUT/fig3 ] || [ "$(cat $OUT/fig3/tag 2>/dev/null)" = $tag ] || mv $OUT/fig3 $OUT/fig3_before_$(date +%H%M%S)
+mkdir -p $OUT/fig3
+echo $tag > $OUT/fig3/tag
 mkdir -p $OUT/fig3/render $OUT/fig3/final/{episodes,demos,logs,goal_frames} $OUT/fig4
 cd $OUT/fig3/render
 cp $ck/main.dump.npy $ck/weights.npy .

@@ -3,22 +3,23 @@
 # m1 trains SEEDS_PEER; m2 trains SEEDS_MAIN, pulls and merges the peer runs, runs the sweep analyses, figures and report.
 ROLE=${1:?m1 or m2}
 source "$(dirname "$0")/config.sh"
-ID=${ID:-knorm2sigma3inv001gfbgray}; EPOCHS=${EPOCHS:-1500}; LAST=$((EPOCHS-1)); SEEDS_MAIN=${SEEDS_MAIN:-100-104}; SEEDS_PEER=${SEEDS_PEER:-105-109}
+EPOCHS=${EPOCHS:-1500}; LAST=$((EPOCHS-1)); SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
 ALL=${SEEDS_MAIN%-*}-${SEEDS_PEER#*-}
 range(){ seq ${1%-*} ${1#*-}; }
 ROOT=$SWEEP; P=$STUDY/runs/pipeline.log; PEER_ROOT=$PEER_STUDY/runs/sweep; PEER_LOG=$PEER_STUDY/runs/pipeline.log
-NAME="gray visual input with arm and gripper, otherwise as knorm2sigma3inv001gfb"
-DESC="As knorm2sigma3inv001gfb, the paper's sweep, except for the visual input: 24x24 grayscale fovea (luminance 0.299 R, 0.587 G, 0.114 B of the colour image, white background, all visible bodies, arm about 0.7, object about 0.11) instead of the binary object-only retina (visual_gray=True, visual_binary=False). Seeds $SEEDS_MAIN trained on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST. Analyses by the rebuilt scripts: switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN."
+NAME="gray visual input with arm and gripper, competence update averaged over repeated goals"
+DESC="As knorm2sigma3inv001gfb, the paper's sweep, except for the visual input: 24x24 grayscale fovea (luminance 0.299 R, 0.587 G, 0.114 B of the colour image, white background, all visible bodies, arm about 0.7, object about 0.11) instead of the binary object-only retina (visual_gray=True, visual_binary=False), and the competence update, which averages the values of a goal repeated in the batch instead of keeping the last one (predictor_dup_mean=True). Seeds $SEEDS_MAIN trained on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST. Analyses by the rebuilt scripts: switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN."
 OPTS=(-o 'local_comp_norm=True' -o 'local_decay=2.0' -o 'internal_sigma=3.0' -o 'policy_prune=0.0' -o 'map_update="ema"' -o 'map_ema_eta=1.0' -o 'policy_update="ema"' -o 'policy_ema_eta=1.0'
   -o 'obj_set="grasp3t"' -o 'obj_pos_kind={"still":[16.14,6.2],"movable":[16.14,6.2],"controllable":[16.14,6.2]}'
   -o 'obj_stretch_conditions=[1]' -o 'obj_rotation_conditions=[0.0,0.392699,0.785398]' -o 'policy_base_arm=[0.8,-1.3,-1.3]'
-  -o 'policy_base=1.3' -o 'visual_pixels=24' -o 'visual_binary=False' -o 'visual_gray=True' -o 'visual_size=576' -o 'fovea_range=8.0' -o 'match_incr_inv=0.01' -o 'goal_uniform_fallback=True')
+  -o 'policy_base=1.3' -o 'visual_pixels=24' -o 'visual_binary=False' -o 'visual_gray=True' -o 'visual_size=576' -o 'fovea_range=8.0' -o 'match_incr_inv=0.01' -o 'goal_uniform_fallback=True' -o 'predictor_dup_mean=True')
 cd $CODE/src; mkdir -p $ROOT
 [ -f $ROOT/runs.db ] || $PY -c "import sqlite3,sys; sqlite3.connect(sys.argv[1]).execute('PRAGMA journal_mode=WAL')" $ROOT/runs.db
 M(){ echo "$(date '+%F %T') $*" >> $P; }
 stage(){ # stage SEEDS STAGE
   $PY launch_fig567.py --root $ROOT --seeds $1 --epochs $EPOCHS --pretrain-epoch $LAST --stages $2 --max-parallel 5 "${OPTS[@]}" >> $ROOT/launch_$2_$1.out 2>&1
-  for s in $(seq ${1%-*} ${1#*-}); do n=$(printf parasite_%03d $s); [ $2 != parasite ] || grep -q '"visual_gray": true' $ROOT/$n/sim.log || { M "$ROLE $n is NOT gray, stop"; exit 1; }; done
+  for s in $(seq ${1%-*} ${1#*-}); do n=$(printf parasite_%03d $s); [ $2 != parasite ] || grep -q '"visual_gray": true' $ROOT/$n/sim.log || { M "$ROLE $n is NOT gray, stop"; exit 1; }
+    [ $2 != parasite ] || grep -q '"predictor_dup_mean": true' $ROOT/$n/sim.log || { M "$ROLE $n has no predictor_dup_mean, stop"; exit 1; }; done
   if grep -qE " (failed|blocked) " $ROOT/progress.txt; then M "$ROLE $2 FAILED: $(grep -E ' (failed|blocked) ' $ROOT/progress.txt | tr '\n' ';')"; exit 1; fi
 }
 gain(){ # gain SEEDS

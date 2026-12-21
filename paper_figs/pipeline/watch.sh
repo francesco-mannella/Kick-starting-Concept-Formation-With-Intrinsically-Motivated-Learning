@@ -1,6 +1,6 @@
 #!/bin/bash
 # watch.sh: run on the main machine; exits with a warning when a machine is over its limits, kills nothing
-source "$(dirname "$0")/config.sh"
+STUDY=${STUDY:-none}; source "$(dirname "$0")/config.sh"
 Q='echo $(cut -d" " -f1 /proc/loadavg) $(free -g | awk "NR==2{print \$7}")'
 while true; do
   for h in $PEER_HOST $EXTRA_HOST $MAIN_HOST; do
