@@ -34,8 +34,8 @@ without adding up their memory limits.
 | `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S2e, S3 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
 | `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep`, demo choice | always | 1 min |
 | `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records`, demo choice | always | minutes |
-| `25_replays.sh` | nothing itself: the replays of 30, 40 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | about 4 h for 20 seeds with davide |
-| `26_emp_extra.sh` | nothing itself: empowerment chunks of `EMP_EXTRA` (100-104, 110-114) on davide, sent from and copied back to mind2 | `runs/sweep` | missing chunks only | about 4.5 h |
+| `25_replays.sh` | nothing itself: the replays of 30, 40 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | about 1.5 h (empowerment of 3 seeds here) |
+| `26_emp_extra.sh` | nothing itself: empowerment chunks of the `EMP_EXTRA_HOSTS` seeds (davide 100-106, 110-116; cnr 107, 117, 118), sent from and copied back to mind2 | `runs/sweep` | missing chunks only | about 8-9 h, from the end of the active runs |
 | `30_learning.sh` | Figs 6, S1 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
 | `40_empowerment.sh` | Fig 7 | `analyses/emp/mind2/out2` | missing chunks only | 1-2 min; many hours from empty |
 | `50_entropy.sh` | Fig 8 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
@@ -60,8 +60,8 @@ The visual map learns only at match events, from the one frame that selected the
 
 Whole pipeline, one call per machine (log `runs/all.log`, outputs `runs/all_<step>.out`); steps by hand as below.
 
-    STUDY=$HOME/tmp/kss/<new> ./all.sh m1      # mind1: 00, 25, reset training of its seeds
-    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 26 in the background, 00, 09-20, 25, 30-60, reset training, 70, 80, numbers
+    STUDY=$HOME/tmp/kss/<new> ./all.sh m1      # mind1: 00, reset training of its seeds, 25
+    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 26 in the background, 00, 09-20, reset training, 25, 30-60, 70, 80, numbers
 
 Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if the settings change.
 

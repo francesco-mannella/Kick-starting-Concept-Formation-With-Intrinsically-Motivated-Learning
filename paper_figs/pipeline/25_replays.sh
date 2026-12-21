@@ -1,7 +1,7 @@
 #!/bin/bash
 # Replays of steps 30, 40 and 50 (events, empowerment, entropy records), split like 00: PEER with "25_replays.sh m1" after its 00, then MAIN with "25_replays.sh m2".
 # m1 replays SEEDS_PEER; m2 replays SEEDS_MAIN, copies the peer's files and replays what is still missing.
-# Empowerment of the EMP_EXTRA seeds runs on EXTRA_HOST (26_emp_extra.sh, started by all.sh m2); m2 waits for it before its last check.
+# Empowerment of the EMP_EXTRA seeds runs on the EMP_EXTRA_HOSTS (26_emp_extra.sh, started by all.sh m2); m2 waits for it before its last check.
 ROLE=${1:?m1 or m2}
 source "$(dirname "$0")/config.sh"
 LOG=runs/replays.log; ALL=$SEEDS; WAIT=${WAIT:-120}
@@ -20,7 +20,7 @@ replay(){ local SEEDS=$1
   one 50_entropy SEEDS=$1 NPROC_ENT=${NPROC_ENT:-2} MEM=${MEM_ENT:-6G} &
   [ -z "$2" ] || { SEEDS=$2; one 40_empowerment SEEDS=$2 NPROC=${NPROC_EMP:-12} MEM=${MEM_EMP:-20G}; } &
   wait; }
-peer(){ ssh -n $SSHO $PEER_HOST "if grep -q 'm1 DONE' $PEER_STUDY/$LOG; then echo done; elif pgrep -f '[2]5_replays.sh m1' > /dev/null; then echo running; else echo stopped; fi" 2>/dev/null || echo unreachable; }
+peer(){ ssh -n $SSHO $PEER_HOST "if grep -q 'm1 DONE' $PEER_STUDY/$LOG; then echo done; elif pgrep -f '[2]5_replays.sh m1|[a]ll.sh m1' > /dev/null; then echo running; else echo stopped; fi" 2>/dev/null || echo unreachable; }
 finish(){ local n=$(missing $1 $2); [ $n = 0 ] && M "DONE seeds $1" || { M "INCOMPLETE seeds $1: $n files missing, see runs/replays_*.out"; exit 1; }; }
 mkdir -p $STUDY/runs
 
@@ -39,8 +39,8 @@ mkdir -p $EV $EM $EN
 get(){ rsync -a --ignore-existing -e "ssh $SSHO" $PEER_HOST:$PEER_STUDY/${1#$STUDY/}/ $1/; }
 get $EV; get $EM; get $EN
 X=$STUDY/runs/emp_extra.log
-[ -z "$EMP_EXTRA" ] || until grep -qE "DONE|FAILED" $X 2>/dev/null || ! pgrep -f "[2]6_emp_extra.sh" > /dev/null; do sleep $WAIT; done
-[ -z "$EMP_EXTRA" ] || M "$EXTRA_HOST: $(tail -1 $X 2>/dev/null)"
+[ -z "$EMP_EXTRA" ] || until grep -q "FINISHED" $X 2>/dev/null || ! pgrep -f "[2]6_emp_extra.sh" > /dev/null; do sleep $WAIT; done
+[ -z "$EMP_EXTRA" ] || M "other hosts: $(tail -1 $X 2>/dev/null)"
 n=$(missing $ALL $ALL)
 [ $n = 0 ] || { M "NOTE $n files missing after the copies, replayed here"; replay $ALL $ALL; }
 finish $ALL $ALL

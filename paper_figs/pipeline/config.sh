@@ -20,8 +20,10 @@ need_demo(){ : "${DEMO_SEED:?run 09_choose_demo.sh, or export the demo choice}";
 MAIN_HOST=mind2
 PEER_HOST=mind1
 EXTRA_HOST=davide
-# empowerment replays (step 40) of these seeds run on EXTRA_HOST, sent there from MAIN_HOST by 26_emp_extra.sh; empty: none
-EMP_EXTRA=${EMP_EXTRA-100-104,110-114}
+# empowerment replays (step 40) sent from MAIN_HOST to other machines by 26_emp_extra.sh, as host:seeds:processes; empty: none.
+# They start when the active runs end, while mind1 and mind2 train the formers; cnr (server) is a desktop, so few processes
+EMP_EXTRA_HOSTS=${EMP_EXTRA_HOSTS-davide:100-106,110-116:14 cnr:107,117,118:4}
+EMP_EXTRA=$(for h in $EMP_EXTRA_HOSTS; do h=${h#*:}; echo ${h%:*}; done | paste -sd,)
 # relative to the peer's home
 PEER_STUDY=${PEER_STUDY:-${STUDY#$HOME/}}
 SSHO="-o BatchMode=yes -o ConnectTimeout=8"
