@@ -151,7 +151,7 @@ def test_sketch_layout_groups():
     p = Parameters(obj_set="grasp3s", touch_grade=True, touch_grade_double=4.0, touch_grade_ref=1.0)
     assert touch_grade(p, touch(s7=1, s21=1)) == 4.0  # both inner faces in the sketch layout
     assert touch_grade(p, touch(s7=1, s1=1)) == 1.0  # one inner and one outer sensor
-    classic = Parameters(touch_grade=True, touch_grade_double=4.0, touch_grade_ref=1.0)
+    classic = Parameters(obj_set="orig", touch_grade=True, touch_grade_double=4.0, touch_grade_ref=1.0)
     assert touch_grade(classic, touch(s11=1, s22=1)) == 4.0
     pg = Parameters(obj_set="grasp3s", touch_bilateral_gain=16.0)
     out = touch_input(pg, touch(s7=1, s21=1, s2=1))
@@ -300,7 +300,7 @@ def test_prune_policies():
     assert out[0].reshape(75, 5)[:10].all() and not out[0].reshape(75, 5)[10:].any()  # unused rows zeroed
     assert (out[1] == 1).all()  # no mask for this row: kept
     assert out[2].reshape(75, 5)[5].all() and out[2].sum() == 5
-    assert Parameters().policy_prune == 0.1
+    assert Parameters().policy_prune == 0.0
 
 
 def test_grasp3t_layout():

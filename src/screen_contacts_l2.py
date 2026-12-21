@@ -22,7 +22,7 @@ def first_contact(env, action, steps):
 
 def job(args):
     cand, pos, rot, n, steps, seed, path = args
-    params = T.Parameters(obj_x=pos[1] - P.BASE[1], obj_y=pos[0] - P.BASE[0], obj_damping=None, obj_friction=None,
+    params = T.Parameters(obj_set="orig", obj_pos_kind=None, obj_x=pos[1] - P.BASE[1], obj_y=pos[0] - P.BASE[0], obj_damping=None, obj_friction=None,
                           obj_stretch_conditions=[1], obj_rotation_conditions=[T.ROT[rot]])
     env = T.SMEnv(0, params)
     env.b2d_env.world_files[T.WORLD["bar"]] = Path(path)

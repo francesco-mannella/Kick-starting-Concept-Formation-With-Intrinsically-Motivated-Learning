@@ -8,7 +8,7 @@ ROT = {0: 0.0, 90: 1.570796}
 
 
 def make(object_set=None, rot=0):
-    kwargs = {"obj_stretch_conditions": [1], "obj_rotation_conditions": [ROT[rot]]}
+    kwargs = {"obj_stretch_conditions": [1], "obj_rotation_conditions": [ROT[rot]], "obj_pos_kind": None}
     if object_set is not None:
         kwargs["obj_set"] = object_set
     return SMEnv(0, Parameters(**kwargs))
@@ -28,10 +28,10 @@ def observations(env, world, n=30):
                      for o in (env.step(action) for _ in range(n))])
 
 
-def test_default_is_orig():
-    assert Parameters().obj_set == "orig"
+def test_default_is_grasp3t():
+    assert Parameters().obj_set == "grasp3t"
     for world in (1, 2, 3):
-        assert np.array_equal(observations(make(), world), observations(make("orig"), world))
+        assert np.array_equal(observations(make(), world), observations(make("grasp3t"), world))
 
 
 def test_l2_polygons():
@@ -49,9 +49,9 @@ def test_l2_bodies_and_context_one():
 
 
 def test_position_per_kind():
-    assert Parameters().obj_pos_kind is None
+    assert all(p == [16.14, 6.2] for p in Parameters().obj_pos_kind.values())
     pos = {"still": [10.7, 9.3], "movable": [14.0, 6.0], "controllable": [14.0, 12.0]}
-    env = SMEnv(0, Parameters(obj_pos_kind=pos, obj_stretch_conditions=[1], obj_rotation_conditions=[0.0]))
+    env = SMEnv(0, Parameters(obj_set="orig", obj_pos_kind=pos, obj_stretch_conditions=[1], obj_rotation_conditions=[0.0]))
     for world, name in ((1, "still"), (2, "movable"), (3, "controllable")):
         env.reset(world=world)
         centre = env.b2d_env.sim.bodies[name].position
@@ -153,7 +153,7 @@ if __name__ == "__main__":
     test_mix_design()
     test_triangle_design()
     test_position_per_kind()
-    test_default_is_orig()
+    test_default_is_grasp3t()
     test_l2_polygons()
     test_l2_bodies_and_context_one()
     print("ok")

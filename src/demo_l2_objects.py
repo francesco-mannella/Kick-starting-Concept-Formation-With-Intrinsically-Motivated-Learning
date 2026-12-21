@@ -20,6 +20,7 @@ HALF_PI = np.pi / 2
 def make_env(object_set, rot):
     params = Parameters(
         obj_set=object_set,
+        obj_pos_kind=None,
         obj_damping=20.0,
         obj_friction=2.0,
         obj_stretch_conditions=[1],

@@ -47,7 +47,7 @@ def model_file(kind, cand, folder):
 
 
 def make_env(kind, path, rot):
-    params = Parameters(obj_damping=None, obj_friction=None, obj_stretch_conditions=[1], obj_rotation_conditions=[ROT[rot]])
+    params = Parameters(obj_set="orig", obj_pos_kind=None, obj_damping=None, obj_friction=None, obj_stretch_conditions=[1], obj_rotation_conditions=[ROT[rot]])
     env = SMEnv(0, params)
     env.b2d_env.world_files[WORLD[kind]] = path
     return env
