@@ -120,11 +120,11 @@ def test_encodings_transform_the_gray_retina():
     assert np.allclose(gabor_image(np.ones((24, 24))), 0) and np.allclose(zscore_image(np.ones((24, 24))), 0.7)
 
 
-def test_zscore_is_the_default_of_gray_only():
+def test_encoding_is_off_by_default_and_gray_only():
     default = make(visual_pixels=24, visual_size=576, fovea_range=8.0)
-    assert np.allclose(visual(default, world=1), visual(gray(visual_encoding="zscore"), world=1))
+    assert np.allclose(visual(default, world=1), visual(gray(), world=1))
     for kw in (COLOUR, dict(visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576)):
-        assert np.array_equal(visual(make(**kw), world=1), visual(make(visual_encoding="", **kw), world=1))
+        assert np.array_equal(visual(make(**kw), world=1), visual(make(visual_encoding="zscore", **kw), world=1))
 
 
 if __name__ == "__main__":
@@ -138,5 +138,5 @@ if __name__ == "__main__":
     test_gray_retina_draws_arm_and_object()
     test_gray_excludes_binary()
     test_encodings_transform_the_gray_retina()
-    test_zscore_is_the_default_of_gray_only()
+    test_encoding_is_off_by_default_and_gray_only()
     print("ok")
