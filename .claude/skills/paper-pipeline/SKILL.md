@@ -12,8 +12,9 @@ Figures 1 and 2 are hand-drawn and not covered. This skill does not edit paper t
 - Main machine mind2 (seeds 100-109), peer mind1 (seeds 110-119), extra davide. From the desktop use `rssh <host> <scriptfile>`.
 - Data: `$STUDY` on mind2; it has no default, export it before every step (`export STUDY=$HOME/tmp/kss/<name>`).
   `runs/sweep` (40 run folders and their analyses), `analyses/` (cached reset, empowerment, entropy), `rebuild/` (pipeline output).
-- Old studies, trained without `predictor_dup_mean`: `gray_study` (seeds 100-109) and `gray_combined` (seeds 100-119, the figures
-  of the paper before the new sweep). Never write into them or merge them with runs of the present code.
+- Old studies, trained without `predictor_dup_mean` and with the old global competence kernel (border nodes weighted too much, `decay` 5): `gray_study` (seeds 100-109) and `gray_combined` (seeds 100-119, the figures
+  of the paper before the new sweep). Never write into them or merge them with runs of the present code,
+  and analyse them only with the old code (mind2 `~/tmp/kss/pipeline_code`): a loaded checkpoint takes the kernel of the code that loads it.
 - Code: the repo holding the scripts (override with `CODE=...`). On each machine use a clean clone of `main` at the same commit.
 
 ## Before any heavy step
@@ -52,7 +53,7 @@ Figs 4 and 5 come out at twice the pixel size of the files now in the paper.
 - Export and any commit or push: ask first.
 
 ## Running the sweep again
-Settings: `OPTS` in `00_sweep.sh` (gray input, `predictor_dup_mean=True`), seeds 100-119, 1500 epochs. Always a new `STUDY` folder.
+Settings: `OPTS` in `00_sweep.sh` (gray input, `predictor_dup_mean=True`, `decay=6.0`), seeds 100-119, 1500 epochs. Always a new `STUDY` folder.
 Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if the settings change.
 
     # on mind1, in paper_figs/pipeline of its clone

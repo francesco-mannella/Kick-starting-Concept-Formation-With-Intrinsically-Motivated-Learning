@@ -49,7 +49,7 @@ class Parameters(ParameterManager):
         p_eradial_prop=0.1,
         a_eradial_prop=0.1,
         policy_params_amplitude=0.07,
-        decay=5.0,
+        decay=6.0,
         local_decay=2.0,
         local_comp_norm=True,
         base_match_sigma=1.5,

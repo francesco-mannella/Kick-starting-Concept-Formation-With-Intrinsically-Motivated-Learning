@@ -113,7 +113,7 @@ class SMController:
             )
             ** 2
         )
-        self.goal_grid /= self.goal_grid.sum(axis=1)
+        self.goal_grid /= self.goal_grid.sum(axis=1, keepdims=True)
         self.comp_grid = self.getCompetenceGrid()
 
     def update_reentrant_connections(self):
