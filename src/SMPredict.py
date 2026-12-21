@@ -15,13 +15,18 @@ class SMPredictKDE:
     prototypes is taken using radial decay function. The radial function is taken
     directly from grid radial representation, which is the standard predictor input.
     """
-    def __init__(self, grid_size, lr=0.1):
+    def __init__(self, grid_size, lr=0.1, dup_mean=False):
         self.competences = np.zeros(grid_size)
         self.lr = lr
+        self.dup_mean = dup_mean
 
     def update(self, radials, values):
         idx = radials.argmax(axis=-1)
-        self.competences[idx] += self.lr*(values[:, 0] - self.competences[idx])
+        target = values[:, 0]
+        if self.dup_mean:
+            idx, inverse, counts = np.unique(idx, return_inverse=True, return_counts=True)
+            target = np.bincount(inverse, weights=target) / counts
+        self.competences[idx] += self.lr*(target - self.competences[idx])
 
     def spread(self, inp):
         weights = inp / np.expand_dims(inp.sum(axis=-1), axis=-1)

@@ -119,6 +119,7 @@ class Parameters(ParameterManager):
         goal_uniform_fallback=True,
         cum_match_stop_th=1.0,
         predict_lr=0.05,
+        predictor_dup_mean=False,
         epochs=1000,
         batch_size=18,
         context_block_epochs=0,
@@ -269,6 +270,7 @@ class Parameters(ParameterManager):
         self.goal_uniform_fallback = goal_uniform_fallback
         self.cum_match_stop_th = cum_match_stop_th
         self.predict_lr = predict_lr
+        self.predictor_dup_mean = predictor_dup_mean
         self.epochs = epochs
         self.batch_size = batch_size
         self.context_block_epochs = context_block_epochs

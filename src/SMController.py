@@ -71,7 +71,11 @@ class SMController:
         # self.predict = SMPredict(
         #      self.params.internal_size, 1, lr=self.params.predict_lr
         # )
-        self.predict = SMPredictKDE(self.params.internal_size, lr=self.params.predict_lr)
+        self.predict = SMPredictKDE(
+            self.params.internal_size,
+            lr=self.params.predict_lr,
+            dup_mean=self.params.predictor_dup_mean,
+        )
 
         # weights_path = (
         #     pathlib.Path(__file__).parent.resolve() / "policy_weights_random.npy"
