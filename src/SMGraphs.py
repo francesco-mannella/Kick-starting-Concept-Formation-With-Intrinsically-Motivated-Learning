@@ -35,6 +35,10 @@ visual_channels = 1 if getattr(params, "visual_binary", False) or getattr(params
 visual_side = int(np.sqrt(params.visual_size / visual_channels))
 
 
+# in encoded retinas each node image is stretched from this level (its darkest pixel) to white (its lightest)
+DEEP_GRAY = 0.11
+
+
 class GraphManager:
     def __init__(self, sm, params):
         self.sm = sm
@@ -238,7 +242,12 @@ class GraphManager:
         if channels == 1:
             # every retina pixel is drawn as a 4x4 block (nearest, integer scale) with a thin line between node tiles
             scale = 4
-            image = np.kron(np.clip(data_v[:, :, 0], 0.0, 1.0), np.ones((scale, scale)))
+            image = data_v[:, :, 0]
+            if getattr(self.params, "visual_gray", False) and getattr(self.params, "visual_encoding", ""):
+                tiles = image.reshape(internal_side, visual_side, internal_side, visual_side)
+                low, high = tiles.min((1, 3), keepdims=True), tiles.max((1, 3), keepdims=True)
+                image = (DEEP_GRAY + (1 - DEEP_GRAY) * (tiles - low) / np.maximum(high - low, 1e-9)).reshape(image.shape)
+            image = np.kron(np.clip(image, 0.0, 1.0), np.ones((scale, scale)))
             if not getattr(self.params, "visual_gray", False):
                 image = 1.0 - image
             image[:: visual_side * scale, :] = 0.7

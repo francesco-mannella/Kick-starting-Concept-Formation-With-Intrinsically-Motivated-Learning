@@ -63,8 +63,8 @@ def test_visual_size_must_match():
         raise AssertionError(kw)
 
 
-def gray(**kw):
-    return make(visual_pixels=24, visual_gray=True, visual_size=576, fovea_range=8.0, **kw)
+def gray(visual_encoding="", **kw):
+    return make(visual_pixels=24, visual_gray=True, visual_size=576, fovea_range=8.0, visual_encoding=visual_encoding, **kw)
 
 
 def test_gray_retina_is_luminance_of_colour():
@@ -100,6 +100,26 @@ def test_gray_excludes_binary():
     raise AssertionError
 
 
+def test_encodings_transform_the_gray_retina():
+    from box2dsim.envs.Simulator import gabor_image, zscore_image
+
+    plain = visual(gray(), world=1)[..., 0]
+    z = visual(gray(visual_encoding="zscore"), world=1)[..., 0]
+    g = visual(gray(visual_encoding="gabor"), world=1)[..., 0]
+    assert z.shape == g.shape == plain.shape
+    assert np.allclose(z, [zscore_image(p) for p in plain])
+    assert np.allclose(g, [gabor_image(p) for p in plain])
+    assert np.allclose(z.mean((1, 2)), 0.7) and np.allclose(z.std((1, 2)), 0.15)
+    assert np.allclose(gabor_image(np.ones((24, 24))), 0) and np.allclose(zscore_image(np.ones((24, 24))), 0.7)
+
+
+def test_zscore_is_the_default_of_gray_only():
+    default = make(visual_pixels=24, visual_gray=True, visual_size=576, fovea_range=8.0)
+    assert np.allclose(visual(default, world=1), visual(gray(visual_encoding="zscore"), world=1))
+    for kw in (dict(), dict(visual_pixels=24, visual_binary=True, visual_size=576)):
+        assert np.array_equal(visual(make(**kw), world=1), visual(make(visual_encoding="", **kw), world=1))
+
+
 if __name__ == "__main__":
     test_default_scale()
     test_doubled_scale()
@@ -110,4 +130,6 @@ if __name__ == "__main__":
     test_gray_retina_is_luminance_of_colour()
     test_gray_retina_draws_arm_and_object()
     test_gray_excludes_binary()
+    test_encodings_transform_the_gray_retina()
+    test_zscore_is_the_default_of_gray_only()
     print("ok")
