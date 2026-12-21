@@ -110,7 +110,7 @@ def test_grasp3_design():
     pos = {"still": [10.0, 8.0], "movable": [12.0, 5.0], "controllable": [14.0, 11.0]}
     widths = {"still": 1.5, "movable": 3.0, "controllable": 5.0}
     env = SMEnv(0, Parameters(obj_set="grasp3", obj_pos_kind=pos, obj_stretch_conditions=[1], obj_rotation_conditions=[0.0],
-                              visual_pixels=24, visual_binary=True, visual_size=576, fovea_range=8.0))
+                              visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576, fovea_range=8.0))
     nverts, colors, pixels = set(), set(), []
     for world, name in ((1, "still"), (2, "movable"), (3, "controllable")):
         env.reset(world=world)

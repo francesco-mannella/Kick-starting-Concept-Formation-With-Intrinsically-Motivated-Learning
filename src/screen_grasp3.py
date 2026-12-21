@@ -19,7 +19,7 @@ HALF_PI = np.pi / 2
 def make_env(pos, rot=0.0):
     return SMEnv(0, Parameters(obj_set="grasp3", obj_pos_kind={k: list(pos) for k in ("still", "movable", "controllable")},
                                obj_stretch_conditions=[1], obj_rotation_conditions=[float(rot)],
-                               visual_pixels=24, visual_binary=True, visual_size=576, fovea_range=8.0))
+                               visual_pixels=24, visual_binary=True, visual_gray=False, visual_size=576, fovea_range=8.0))
 
 
 def to_action(u):
