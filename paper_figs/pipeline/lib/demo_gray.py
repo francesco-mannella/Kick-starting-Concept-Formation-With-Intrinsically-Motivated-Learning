@@ -1,6 +1,7 @@
 import os
 DS = int(os.environ["DEMO_SEED"])
 from config import STUDY, SWEEP, AN, OUT
+import itertools
 import json
 from pathlib import Path
 import numpy as np
@@ -12,9 +13,31 @@ import emp2
 __main__.Main = Main
 s = json.load(open(f"seq_{DS}.json"))
 seqs = s["seqs"]
-cand = [i for i, q in enumerate(seqs) if len(q) == 4]
-ep = max(cand, key=lambda i: (len(set(seqs[i])), -i))
-if os.environ.get('S3_EP'): ep = int(os.environ['S3_EP'])
+
+
+def most_different_postures():
+    """Episode of the last of the six clusters of Fig S2e with the largest minimum distance between the final postures of its distinct goals."""
+    cl = np.array(json.load(open(f"clusters_{DS}.json"))["cl"])
+    ends = [[i for i in range(len(q)) if i == len(q) - 1 or q[i + 1] != q[i]] for q in seqs]
+    has3 = [i for i, e in enumerate(ends) if len(e) >= 3]
+    assert len(has3) == len(cl)
+    sixth = np.argsort(-np.bincount(cl), kind="stable")[5]
+    eps = [i for i, c in zip(has3, cl) if c == sixth]
+    dist = {}
+    for r in sorted({i % 20 for i in eps}):
+        tr = emp2.Agent(SWEEP, DS, 1499, r, 20, 200).run(raw=True)
+        for j, (_, e) in enumerate(tr.groupby("episode_id", sort=True)):
+            i = j * 20 + r
+            if i in eps:
+                g = e.groupby("goal_id", sort=True)[emp2.D + ["prototype_x", "prototype_y"]].last().values
+                assert (np.round(g[:, 5:]).astype(int) @ [10, 1]).tolist() == seqs[i]
+                dist[i] = min(np.linalg.norm(a - b) for a, b in itertools.combinations(g[ends[i], :5], 2))
+    best = max(sorted(dist), key=dist.get)
+    print("Fig S3: episode", best, "of", len(dist), "in the cluster, smallest distance", round(float(dist[best]), 2), "rad", {i: round(float(v), 2) for i, v in dist.items()})
+    return best
+
+
+ep = int(os.environ["S3_EP"]) if os.environ.get("S3_EP") else most_different_postures()
 rec = {}
 step = SMEnv.step
 

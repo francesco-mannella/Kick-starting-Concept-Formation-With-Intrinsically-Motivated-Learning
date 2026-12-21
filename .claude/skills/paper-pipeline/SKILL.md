@@ -72,9 +72,10 @@ Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if th
 - Viewers, artifacts and settings of the sweep: skill `yoked-control`.
 
 ## Hand choices
-- Demo: 09 writes its best candidate to `rebuild/demo_choice/demo_choice.env`, which 10, 20 and 80 read; edit the file, or export
+- Demo: 09 takes the eligible replication with the highest policy-map silhouette, then its candidate with the highest score
+  (rule of the Supplement), and writes it to `rebuild/demo_choice/demo_choice.env`, which 10, 20 and 80 read; edit the file, or export
   `DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL`, to use another. Redo the choice for every new sweep.
-- Fig S3: the episode is chosen by the script; to fix it add `S3_EP=<n>` to the same file.
+- Fig S3: `demo_gray.py` takes, in the last cluster of Fig S2e, the episode whose final postures differ most; to fix another one add `S3_EP=<n>` to the same file.
 - Old study `gray_combined`: `DEMO_SEED=118 DEMO_ENV_SEED=307 DEMO_EPISODE=8 DEMO_GOAL=3 S3_EP=50`.
 - Fig 4: 6 groups, colour variant 2. Fig 5: 8 types.
 

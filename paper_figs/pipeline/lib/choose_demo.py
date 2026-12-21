@@ -10,7 +10,7 @@ import __main__
 from SMMain import Main
 
 __main__.Main = Main
-K, MIN_SHARE, W_TYPES, MIN_MATCH, W_SIL, MIN_GEND = 8, 0.02, 2.0, 0.8, 5.0, 5
+K, MIN_SHARE, W_TYPES, MIN_MATCH, MIN_GEND = 8, 0.02, 2.0, 0.8, 5
 A = SWEEP / "analysis"
 
 
@@ -60,8 +60,8 @@ ok = seg[seg.steps.between(30, 120) & (seg.onset >= 5) & (seg.grasp_end >= MIN_G
 ok = ok.merge(ty, on="seed")
 ok = ok[(ok.type_min_share >= MIN_SHARE) & (ok.pol_regions == 6)]
 ok["score"] = (ok.grasp_end / 5 + ok.grasp.clip(upper=30) / 15 - (ok.touch_end + ok.pro_end) / 2 + ok.ndark.clip(upper=40) / 40
-               + 2 * ok.match + W_TYPES * ok.type_entropy + W_SIL * ok.pol_sil)
-ok = ok.sort_values("score", ascending=False)
+               + 2 * ok.match + W_TYPES * ok.type_entropy)
+ok = ok.sort_values(["pol_sil", "score", "episode"], ascending=[False, False, True])
 out = OUT / "demo_choice"
 out.mkdir(parents=True, exist_ok=True)
 ty.to_csv(out / "types_per_seed.csv", index=False)
