@@ -5,7 +5,8 @@ from params import Parameters
 from SMEnv import SMEnv
 
 
-COLOUR = dict(visual_gray=False, visual_size=300)
+SMALL = dict(visual_pixels=10, visual_size=100, fovea_range=4.0)
+COLOUR = dict(SMALL, visual_gray=False, visual_size=300)
 
 
 def make(**kw):
@@ -22,20 +23,23 @@ def visual(env, world=2, steps=12):
 
 
 def test_default_scale():
-    assert Parameters().fovea_range == 4.0
     env = make()
+    assert env.b2d_env.fovea_width == env.b2d_env.fovea_height == 8.0
+    assert np.allclose(env.b2d_env.fovea.scale, [8.0 / 24] * 2) and env.b2d_env.fovea.shape == [24, 24]
+    env = make(**SMALL)
     assert env.b2d_env.fovea_width == env.b2d_env.fovea_height == 4.0
     assert np.allclose(env.b2d_env.fovea.scale, [0.4, 0.4]) and env.b2d_env.fovea.shape == [10, 10]
 
 
 def test_doubled_scale():
-    env = make(fovea_range=8.0)
+    env = make(**dict(SMALL, fovea_range=8.0))
     assert np.allclose(env.b2d_env.fovea.scale, [0.8, 0.8]) and env.b2d_env.fovea.shape == [10, 10]
     assert env.reset(world=2)["VISUAL_SENSORS"].shape == (10, 10, 1)
 
 
 def test_object_looks_smaller():
-    a, b = visual(make(**COLOUR)), visual(make(fovea_range=8.0, **COLOUR))
+    old = dict(COLOUR, obj_set="orig", obj_pos_kind=None)
+    a, b = visual(make(**old)), visual(make(**dict(old, fovea_range=8.0)))
     covered = lambda v: float((v.min(axis=-1) < 0.99).mean())
     assert not np.array_equal(a, b)
     assert covered(b) < covered(a), (covered(a), covered(b))
@@ -58,7 +62,7 @@ def test_binary_retina_draws_only_objects():
 
 
 def test_visual_size_must_match():
-    for kw in ({"visual_pixels": 24}, {"visual_pixels": 24, "visual_binary": True, "visual_gray": False}, {"visual_size": 576}):
+    for kw in ({"visual_pixels": 10}, {"visual_pixels": 10, "visual_binary": True, "visual_gray": False}, {"visual_size": 100}):
         try:
             make(**kw)
         except ValueError:

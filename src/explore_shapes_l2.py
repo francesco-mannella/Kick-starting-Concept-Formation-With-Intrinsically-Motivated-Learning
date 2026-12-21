@@ -90,7 +90,7 @@ def classify(env, action, steps):
 
 def job(args):
     cand, rot, n, steps, seed, folder = args
-    params = T.Parameters(obj_damping=None, obj_friction=None, obj_stretch_conditions=[1], obj_rotation_conditions=[T.ROT[rot]])
+    params = T.Parameters(obj_set="orig", obj_pos_kind=None, obj_damping=None, obj_friction=None, obj_stretch_conditions=[1], obj_rotation_conditions=[T.ROT[rot]])
     env = T.SMEnv(0, params)
     env.b2d_env.world_files[T.WORLD["bar"]] = model_file(cand, Path(folder))
     res = [classify(env, a, steps) for a in T.postures(seed + rot, n)]
