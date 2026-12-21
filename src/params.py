@@ -39,7 +39,7 @@ class Parameters(ParameterManager):
         visual_pixels=24,
         visual_binary=False,
         visual_gray=True,
-        visual_encoding="zscore",
+        visual_encoding="",
         somatosensory_size=40,
         proprioception_size=5,
         num_objects=4,
