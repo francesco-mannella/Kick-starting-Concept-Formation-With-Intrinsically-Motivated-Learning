@@ -8,7 +8,7 @@ Request: $ARGUMENTS
 
 "Yoked" is the name for what the code calls `parasite` (run folders, flags and metric keys keep `parasite`).
 
-Code: always the grasp3t branch, whatever the session's working directory. Locally, `src/`, `reports/` and every other relative path below mean `/home/fmannella/Dropbox/Projects/current/Kick-starting-Sources/.claude/worktrees/grasp3t/...`; on a remote machine, a clone of grasp3t.
+Code: always the main branch, whatever the session's working directory. Locally, `src/`, `reports/` and every other relative path below mean `/home/fmannella/Dropbox/Projects/current/Kick-starting-Sources/.claude/worktrees/main/...`; on a remote machine, a clone of main. Before launching, check that the checkout is on `main` and has no uncommitted changes in `src/` or `tools/`.
 
 ## Settings
 
@@ -16,14 +16,14 @@ Take these from the request. Ask only for the condition options if none are give
 
 | setting | default |
 |---|---|
-| condition options (`-o KEY=VALUE`) | none: must be given, or confirmed as the params.py defaults |
+| condition options (`-o KEY=VALUE`) | none: must be given, or confirmed as the params.py defaults (the gray sweep: 24x24 gray retina, `grasp3t`, sigma 3, EMA maps, with the predictor fix `predictor_dup_mean`) |
 | `ID` (JavaScript identifier), `NAME`, `DESC` | derived from the condition |
 | `SEEDS` (a range) | `100-109` |
 | `EPOCHS` (both stages) | `1500` |
 | former start | end of the yoked training: checkpoint `EPOCHS-1` |
 | machine | local |
 
-Do not set `cti_measures=True`: it makes training about four times longer. The match gain is computed after training (section 3). String values need quotes: `-o 'obj_set="grasp3t"'`.
+Do not set `cti_measures=True`: it makes training about four times longer. The match gain is computed after training (section 3). String values need quotes: `-o 'obj_set="grasp3t"'`. A binary retina also needs `-o 'visual_gray=False'`. Options of sweeps older than 2026-12-21 were written against other defaults: compare the parameters printed in `sim.log` with the old run before calling it a repetition.
 
 From `src/`:
 
