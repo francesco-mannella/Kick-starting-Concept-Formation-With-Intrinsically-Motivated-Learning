@@ -31,4 +31,5 @@ mkdir -p $AN/reset; rsync -a -e "ssh $SSHO" $PEER_HOST:$PEER_RESET $AN/reset/; M
 step 70 bash $PIPE/70_reset.sh
 step 80 bash $PIPE/80_supp.sh
 step report bash $PIPE/report_numbers.sh
+step 45 bash $PIPE/45_goals.sh
 M "ALL DONE"

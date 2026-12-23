@@ -11,9 +11,11 @@ SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
 export SEEDS=${SEEDS:-100-119}
 seed_list(){ local p; for p in ${SEEDS//,/ }; do seq ${p%-*} ${p#*-}; done; }
 AN=$STUDY/analyses
+# runs with checkpoints at epochs 10-40 (Fig 7); a sweep without them needs a rerun of its first 60 epochs
+EARLY_RUNS=${EARLY_RUNS:-$SWEEP}
 OUT=$STUDY/rebuild
 PY=${PY:-$HOME/venv3/bin/python}
-# demo of Figs 3, 4, 5, S2e and S3: exported values, else the choice of 09_choose_demo.sh; S3_EP (episode of Fig S3) may be added to that file
+# demo of Figs 3, 4, 5, S1, S3e and S4: exported values, else the choice of 09_choose_demo.sh; S3_EP (episode of Fig S4) may be added to that file
 if [ -z "$DEMO_SEED" ] && [ -f $OUT/demo_choice/demo_choice.env ]; then . $OUT/demo_choice/demo_choice.env; fi
 export DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL S3_EP
 need_demo(){ : "${DEMO_SEED:?run 09_choose_demo.sh, or export the demo choice}"; }

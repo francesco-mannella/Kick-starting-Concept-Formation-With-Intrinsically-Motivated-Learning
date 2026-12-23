@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fig 6 (learning curves) and Fig S1 (former parasite restart), which share the alignment table
+# Fig 6 (learning curves) and Fig S2 (former parasite restart), which share the alignment table
 source "$(dirname "$0")/config.sh"
 set -e
 need=0
