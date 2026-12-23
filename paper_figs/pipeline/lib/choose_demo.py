@@ -58,10 +58,10 @@ seg = pd.DataFrame(sum([segments(s) for s in SEEDS], []))
 seg = seg.drop_duplicates(["seed", "episode", "goal", "steps", "grasp", "touch_end"])
 ok = seg[seg.steps.between(30, 120) & (seg.onset >= 5) & (seg.grasp_end >= MIN_GEND) & (seg.ndark >= 6) & (seg.match >= MIN_MATCH)].copy()
 ok = ok.merge(ty, on="seed")
-ok = ok[(ok.type_min_share >= MIN_SHARE) & (ok.pol_regions == 6)]
+ok = ok[(ok.type_min_share >= MIN_SHARE) & (ok.pol_regions <= 7)]
 ok["score"] = (ok.grasp_end / 5 + ok.grasp.clip(upper=30) / 15 - (ok.touch_end + ok.pro_end) / 2 + ok.ndark.clip(upper=40) / 40
                + 2 * ok.match + W_TYPES * ok.type_entropy)
-ok = ok.sort_values(["pol_sil", "score", "episode"], ascending=[False, False, True])
+ok = ok.sort_values(["score", "pol_sil", "episode"], ascending=[False, False, True])
 out = OUT / "demo_choice"
 out.mkdir(parents=True, exist_ok=True)
 ty.to_csv(out / "types_per_seed.csv", index=False)

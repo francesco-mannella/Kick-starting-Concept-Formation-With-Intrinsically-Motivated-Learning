@@ -5,7 +5,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.ticker import MaxNLocator
 
 data, out = np.load(sys.argv[1]), Path(sys.argv[2])
 joints, arm, tips, comp = data["joints"], data["arm"], data["tips"], data["comp"]
@@ -20,7 +19,7 @@ NCOL = 4
 nrow = -(-n // NCOL)
 fig = plt.figure(figsize=(9.5, 6.3 * nrow), layout="constrained")
 fig.get_layout_engine().set(w_pad=0.02, h_pad=0.04, wspace=0.03)
-blocks = [sub.subplots(3, NCOL, height_ratios=(1.1, 1.3, 1), sharey="row") for sub in np.atleast_1d(fig.subfigures(nrow, 1, hspace=0.04))]
+blocks = [sub.subplots(3, NCOL, height_ratios=(1.1, 1.7, 1), sharey="row") for sub in np.atleast_1d(fig.subfigures(nrow, 1, hspace=0.04))]
 axes = np.concatenate(blocks, axis=1)
 for col in range(n):
     top, middle, bottom = axes[:, col]
@@ -43,8 +42,8 @@ for col in range(n):
     middle.set_aspect("equal")
     middle.set_xlim(low[0], high[0])
     middle.set_ylim(low[1], high[1])
-    middle.xaxis.set_major_locator(MaxNLocator(2, integer=True))
-    middle.yaxis.set_major_locator(MaxNLocator(4, integer=True))
+    middle.set_xticks([])
+    middle.set_yticks([])
     bottom.imshow(comp[col], vmin=0, vmax=per_cell, cmap="Blues", aspect="auto")
     for s in range(3):
         for r in range(3):

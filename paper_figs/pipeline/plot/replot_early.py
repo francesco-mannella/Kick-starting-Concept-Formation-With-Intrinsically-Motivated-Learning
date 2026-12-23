@@ -53,7 +53,10 @@ for i, (label, _) in enumerate(SERIES):
     values = list(reached[label].values())
     x = np.array([never_x if v is None else v for v in values], float)
     ax.scatter(x, i + rng.uniform(-0.15, 0.15, len(x)), color=COLORS[label], marker=STYLES[label][1], s=90, zorder=3)
-    ax.plot([np.median([v for v in values if v is not None])] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=2.5)
+    # a replication that never reaches the threshold counts as later than any epoch
+    med = np.median([np.inf if v is None else v for v in values])
+    assert np.isfinite(med), f"half or more of the {label} replications never reach the threshold"
+    ax.plot([med] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=2.5)
     print(label, sorted(values, key=lambda v: 1e9 if v is None else v))
 
 for ax, title in zip(axes, TITLES):

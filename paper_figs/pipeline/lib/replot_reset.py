@@ -10,7 +10,9 @@ import json
 from config import OUT
 src, out = sys.argv[1], sys.argv[2]
 reached = json.loads((OUT / "fig9/fig9_data.json").read_text())["former parasite"]["reached"]
-former_median = float(np.median(list(reached.values())))
+# a former that never reaches the criterion counts as later than any epoch
+former_median = float(np.median([np.inf if e is None else e for e in reached.values()]))
+assert np.isfinite(former_median), "half or more of the formers never reach the criterion"
 curves = pd.read_csv(f"{src}/reset_gfb_curves.csv")
 seeds = pd.read_csv(f"{src}/reset_gfb_per_seed.csv")
 arms = [("agent", "agent", "#123f7a", "-"),

@@ -66,8 +66,10 @@ def main():
         x = np.array([never_x if v is None else v for v in values], float)
         y = i + rng.uniform(-0.15, 0.15, len(x))
         ax.scatter(x, y, color=COLORS[label], s=28, zorder=3)
-        done = [v for v in values if v is not None]
-        ax.plot([np.median(done)] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=1.5)
+        # a replication that never reaches the threshold counts as later than any epoch
+        med = np.median([np.inf if v is None else v for v in values])
+        assert np.isfinite(med), f"half or more of the {label} replications never reach the threshold"
+        ax.plot([med] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=1.5)
         rows += [("epochs to reach success", f"{label} {seed}", v, None, None, 1) for seed, v in reached[label].items()]
     ax.set_yticks(range(len(SERIES)), [label for label, _ in SERIES], color=INK2)
     ax.set_ylim(-0.6, len(SERIES) - 0.4)
@@ -80,7 +82,7 @@ def main():
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper right", ncol=2, frameon=False, labelcolor=INK, fontsize=10)
     fig.text(0.005, 0.01, f"Thick lines: mean over {success['agent'].shape[1]} replications; thin lines: single replications, "
-             "dashed when success never reaches the threshold. Black ticks: median over replications that reach it.",
+             "dashed when success never reaches the threshold. Black ticks: median over replications, counting those that never reach it as later than any epoch.",
              color=INK2, fontsize=8)
     fig.tight_layout(rect=(0, 0.04, 1, 0.92))
     path = out / "fig9_early_learning.png"
