@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, upto
 from config import STUDY, SWEEP, AN, OUT
 import contextlib, io, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -46,7 +46,7 @@ def job(sweep, seed, epoch, per_cell):
 if __name__ == "__main__":
     sweep = sys.argv[1]
     assert sweep == 'gray'
-    jobs = [(sweep, s, e, 40) for s in SEEDS for e in (250, 500, 1000, 1499)]
+    jobs = [(sweep, s, e, 40) for s in SEEDS for e in upto(250, 500, 1000)]
     jobs += [(sweep, s, e, 120) for s in SEEDS for e in (50, 100, 150, 200, 250)]
     with ProcessPoolExecutor(int(sys.argv[2]), max_tasks_per_child=1) as pool:
         for name in pool.map(job, *zip(*jobs)):

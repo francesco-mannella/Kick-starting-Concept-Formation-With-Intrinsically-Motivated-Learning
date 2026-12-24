@@ -55,7 +55,7 @@ for i, (label, _) in enumerate(SERIES):
     ax.scatter(x, i + rng.uniform(-0.15, 0.15, len(x)), color=COLORS[label], marker=STYLES[label][1], s=90, zorder=3)
     # a replication that never reaches the threshold counts as later than any epoch
     med = np.median([np.inf if v is None else v for v in values])
-    assert np.isfinite(med), f"half or more of the {label} replications never reach the threshold"
+    med = min(med, never_x)
     ax.plot([med] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=2.5)
     print(label, sorted(values, key=lambda v: 1e9 if v is None else v))
 

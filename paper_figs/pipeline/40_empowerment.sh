@@ -3,7 +3,7 @@
 source "$(dirname "$0")/config.sh"
 set -e
 SH=$AN/emp/mind2/out2; FA=$AN/emp/free_agent; FP=$AN/emp/free_par
-EPOCHS="50 100 250 500 1000 1499"; EARLY="10 20 30 40"
+EPOCHS=$(upto 50 100 250 500 1000); EARLY="10 20 30 40"
 mkdir -p $SH $FA $FP $OUT/emp
 jobs=$(for e in $EPOCHS; do for s in $(seed_list); do for c in 0 1 2 3; do
   [ -f $SH/$(printf emp2_%d_%06d_%d.npz $s $e $c) ] || echo "$s $e $c"; done; done; done)
@@ -20,6 +20,6 @@ if [ -n "$jobs" ]; then
 fi
 cd $OUT/emp
 for e in $EPOCHS; do $PY $PIPE/lib/emp_merge2.py $SH $e; done
-$PY -c 'import pandas as pd; d=pd.read_csv("emp3_1499.csv"); d[d["mode"]=="relearned"].drop(columns=["epoch","mode"]).to_csv("emp2_1499_all.csv", index=False)'
+$PY -c "import pandas as pd; d=pd.read_csv('emp3_$LAST.csv'); d[d['mode']=='relearned'].drop(columns=['epoch','mode']).to_csv('emp2_${LAST}_all.csv', index=False)"
 EARLY_RUNS=$EARLY_RUNS $PY $PIPE/lib/ige.py
 $PY $PIPE/lib/fig7.py

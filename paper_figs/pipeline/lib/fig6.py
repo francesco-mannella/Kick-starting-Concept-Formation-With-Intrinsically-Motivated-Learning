@@ -1,13 +1,13 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import SWEEP, OUT, PIPE
-import json, sys
+import json, os, sys
 import pandas as pd
 from scipy.stats import wilcoxon
 
 out = OUT / "fig6"
 out.mkdir(parents=True, exist_ok=True)
 per = pd.DataFrame([json.loads(p.read_text()) for p in sorted((SWEEP / "analysis/events_lost").glob("*.json")) if int(p.stem.split("_")[-2]) in SEEDS]).sort_values(["condition", "epoch", "seed"])
-assert len(per) == 21 * len(SEEDS), len(per)
+assert len(per) == 3 * len(os.environ["EVENT_EPOCHS"].split()) * len(SEEDS), len(per)
 per.to_csv(out / "events_lost_per_seed.csv", index=False, float_format="%.6f")
 t = pd.read_csv(SWEEP / "figures/fig567_table.csv")
 t = t[~t["panel"].str.startswith("Fraction of events lost")]
@@ -32,7 +32,7 @@ new = [g.assign(figure=f, panel="Fraction of events lost")[t.columns] for f in (
 pd.concat([t[~lost], *new]).to_csv(out / "fig6_table.csv", index=False)
 sys.argv = ["x", str(out / "fig6_table.csv"), str(out)]
 exec(compile((PIPE / "plot/replot_control.py").read_text(), "replot_control", "exec"), {"__name__": "__main__"})
-last = per[per.epoch == 1499].pivot(index="seed", columns="condition", values="dep")
+last = per[per.epoch == LAST].pivot(index="seed", columns="condition", values="dep")
 for o in ("parasite", "former parasite"):
     diff = last.agent - last[o]
     print("agent -", o, round(diff.mean(), 3), int((diff > 0).sum()), "/", len(diff), "p", round(wilcoxon(diff).pvalue, 3))

@@ -3,7 +3,7 @@
 # m1 trains SEEDS_PEER; m2 trains SEEDS_MAIN, pulls and merges the peer runs, runs the sweep analyses, figures and report.
 ROLE=${1:?m1 or m2}
 source "$(dirname "$0")/config.sh"
-EPOCHS=${EPOCHS:-1500}; LAST=$((EPOCHS-1))
+EPOCHS=${EPOCHS:-$((LAST+1))}; LAST=$((EPOCHS-1))
 ALL=${SEEDS_MAIN%-*}-${SEEDS_PEER#*-}
 range(){ seq ${1%-*} ${1#*-}; }
 ROOT=$SWEEP; P=$STUDY/runs/pipeline.log; PEER_ROOT=$PEER_STUDY/runs/sweep; PEER_LOG=$PEER_STUDY/runs/pipeline.log
@@ -23,7 +23,7 @@ stage(){ # stage SEEDS STAGE
   if grep -qE " (failed|blocked) " $ROOT/progress.txt; then M "$ROLE $2 FAILED: $(grep -E ' (failed|blocked) ' $ROOT/progress.txt | tr '\n' ';')"; exit 1; fi
 }
 gain(){ # gain SEEDS
-  $PY gain_offline.py --root $ROOT --seeds $1 --every 250 --parallel ${NPROC_GAIN:-8} > $ROOT/gain_$1.out 2>&1; M "$ROLE gain exit $?"
+  $PY gain_offline.py --root $ROOT --seeds $1 --epochs $EVENT_EPOCHS --parallel ${NPROC_GAIN:-8} > $ROOT/gain_$1.out 2>&1; M "$ROLE gain exit $?"
   $PY gain_offline.py --root $ROOT --seeds $1 --every 50 --early 500 --parallel ${NPROC_GAIN:-8} > $ROOT/early_$1.out 2>&1; M "$ROLE early exit $?"
 }
 wait_m1(){ until ssh $SSHO $PEER_HOST "grep -q '$1' $PEER_LOG" 2>/dev/null; do

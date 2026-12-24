@@ -5,10 +5,10 @@ import matplotlib
 matplotlib.use("agg")
 import matplotlib.pyplot as plt
 
-from config import AN
+from config import AN, LAST, upto
 
 S = AN / "goals"
-EP = [50, 100, 250, 500, 1499]
+EP = upto(50, 100, 250, 500)
 D = pd.concat([pd.read_csv(S / f"res/{e:06d}_10_95.csv") for e in EP])
 COL = dict(agent="#123f7a", parasite="#e0621f", former="#35c48e"); NAME = dict(agent="active agent", parasite="parasite", former="former parasite")
 plt.rcParams.update({"font.size": 16})
@@ -18,7 +18,7 @@ x, ticks = 0, []
 for meas in ("success", "specific"):
     for kind in ("own", "other_used"):
         for g, dx in (("agent", -0.29), ("former", 0), ("parasite", 0.29)):
-            d = D[(D.group == g) & (D.epoch == 1499)]
+            d = D[(D.group == g) & (D.epoch == LAST)]
             v, b = d[f"{meas}_m_{kind}"].values, d[f"{meas}1_{kind}"].mean()
             q = ax.violinplot(v, [x + dx], widths=.27, showextrema=False)["bodies"][0]
             y = q.get_paths()[0].vertices; y[:, 1] = y[:, 1].clip(v.min(), v.max())

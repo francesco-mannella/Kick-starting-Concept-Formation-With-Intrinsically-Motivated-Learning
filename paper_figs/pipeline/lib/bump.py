@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import STUDY, SWEEP, AN, OUT
 import sqlite3
 import sys
@@ -9,7 +9,7 @@ import pandas as pd
 R = SWEEP
 OUT = OUT / "bump"
 OUT.mkdir(parents=True, exist_ok=True)
-EPOCHS = list(range(0, 1500, 50)) + [1499]
+EPOCHS = list(range(0, LAST, 50)) + [LAST]
 MAPS = ["visual", "ssensory", "proprio", "policy"]
 grid = np.stack(np.meshgrid(np.arange(10), np.arange(10))).reshape(2, -1).T.astype(float)
 d2 = ((grid[:, None] - grid[None]) ** 2).sum(-1)
@@ -53,7 +53,7 @@ def alignment(path):
 
 rows = []
 for s in SEEDS:
-    base = np.load(ck(f"parasite_{s}", 1499) / "weights-parasite.npy", allow_pickle=True)[0]
+    base = np.load(ck(f"parasite_{s}", LAST) / "weights-parasite.npy", allow_pickle=True)[0]
     for cond, (run, wf, tf) in cond_paths(s).items():
         prev = None
         for e in EPOCHS:
@@ -84,4 +84,4 @@ log["cond"] = np.where(log.name.str.startswith("former"), "former", "agent")
 log = log[log.name.str.match("^(former|parasite)_\\d+$")]
 log["seed"] = log.name.str[-3:].astype(int)
 log.pivot_table(index=["cond", "seed", "epoch"], columns="key", values="value").reset_index().to_csv(OUT / "log.csv", index=False)
-print(pd.DataFrame(rows).groupby(["cond", "epoch"]).mean(numeric_only=True).loc[["former", "agent"]].query("epoch in [0,50,100,150,200,250,300,500,1499]")[["rho", "touch", "touch_null", "proprio", "proprio_null", "visual", "comove", "comove_null", "policy_nearest", "proprio_nearest", "goals"]].round(2).to_string())
+print(pd.DataFrame(rows).groupby(["cond", "epoch"]).mean(numeric_only=True).loc[["former", "agent"]].query(f"epoch in [0,50,100,150,200,250,300,500,{LAST}]")[["rho", "touch", "touch_null", "proprio", "proprio_null", "visual", "comove", "comove_null", "policy_nearest", "proprio_nearest", "goals"]].round(2).to_string())

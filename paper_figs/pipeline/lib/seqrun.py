@@ -1,4 +1,4 @@
-from config import STUDY, SWEEP, AN, OUT
+from config import STUDY, SWEEP, AN, OUT, LAST
 import sys
 from pathlib import Path
 import __main__
@@ -7,7 +7,7 @@ import emp2
 __main__.Main = Main
 seed = int(sys.argv[1])
 root = SWEEP
-a = emp2.Agent(root, seed, 1499, 0, 1, 200)
+a = emp2.Agent(root, seed, LAST, 0, 1, 200)
 tr = a.run(raw=True)
 tr.to_pickle(f"tr_{seed}.pkl")
 a.ds.to_pickle(f"ds_{seed}.pkl")

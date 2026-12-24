@@ -3,7 +3,7 @@
 source "$(dirname "$0")/config.sh"
 set -e
 need_demo
-G=$AN/goals; EPOCHS="50 100 250 500 1499"
+G=$AN/goals; EPOCHS=$(upto 50 100 250 500)
 mkdir -p $G/out $G/log $G/ckpt/former $OUT/goals
 # checkpoints as goals2.py reads them: parasite/ is the sweep, former/parasite_<seed> the runs of former_<seed>
 ln -sfn $SWEEP $G/ckpt/parasite
@@ -17,8 +17,8 @@ if [ -n "$jobs" ]; then
 fi
 [ -z "$REPLAY_ONLY" ] || exit 0
 for e in $EPOCHS; do $PY goals_analyse.py $e agent,parasite,former ${NPROC:-12}; done
-# Supplement table: other TOP and PCT at epoch 1499
-for v in "5 95" "20 95" "10 80" "10 99"; do TOP=${v% *} PCT=${v#* } $PY goals_analyse.py 1499 agent,parasite,former ${NPROC:-12}; done
+# Supplement table: other TOP and PCT at the last epoch
+for v in "5 95" "20 95" "10 80" "10 99"; do TOP=${v% *} PCT=${v#* } $PY goals_analyse.py $LAST agent,parasite,former ${NPROC:-12}; done
 $PY fig_goals.py $OUT/goals
 $PY -W ignore goal_map_data.py
 $PY fig_goal_map.py

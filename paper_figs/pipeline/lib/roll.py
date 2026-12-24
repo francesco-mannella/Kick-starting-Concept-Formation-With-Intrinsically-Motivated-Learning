@@ -1,4 +1,4 @@
-from config import STUDY, SWEEP, AN, OUT
+from config import STUDY, SWEEP, AN, OUT, LAST
 import pickle
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ from policy_map_glyphs import rollout, Main
 
 torch.set_default_device("cpu")
 SEED = int(sys.argv[1])
-R = SWEEP / f"parasite_{SEED}/simulations/parasite_{SEED}/storage/001499"
+R = SWEEP / f"parasite_{SEED}/simulations/parasite_{SEED}/storage/{LAST:06d}"
 import __main__
 __main__.Main = Main
 main = np.load(R / "main.dump.npy", allow_pickle=True)[0]

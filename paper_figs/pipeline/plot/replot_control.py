@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+LAST = int(os.environ.get("LAST", 1499))
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e5e4e0"
 COLORS = {"agent": "#123f7a", "parasite": "#e0621f", "former parasite": "#35c48e"}
 STYLES = {"agent": ("-", "o", 0), "parasite": ((0, (4, 1.6)), "s", 100), "former parasite": ((0, (1, 1)), "^", 150)}
@@ -52,8 +54,9 @@ for number in (7,):
                               marker=marker, markevery=every, markersize=7.5, markeredgecolor=SURFACE,
                               markeredgewidth=0.8, clip_on=False, zorder=3)
             handles[name] = line
-        ax.set_xlim(0, 1500)
-        ax.set_xticks([0, 500, 1000, 1500])
+        end = 1500 if LAST == 1499 else LAST
+        ax.set_xlim(0, end)
+        ax.set_xticks([0, 500, 1000, 1500] if end == 1500 else range(0, end + 1, 100))
         if ylim == (0, 1):
             ax.set_ylim(0, 1)
         else:

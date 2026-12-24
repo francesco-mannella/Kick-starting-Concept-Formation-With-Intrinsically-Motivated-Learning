@@ -4,10 +4,10 @@ from pathlib import Path
 import numpy as np, pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from config import SWEEP, AN, OUT, SEEDS
+from config import SWEEP, AN, OUT, SEEDS, upto
 from ent_stats import H
 
-EARLY = Path(os.environ["EARLY_RUNS"]); EPOCHS = (10, 20, 30, 40, 50, 100, 250, 500, 1000, 1499)
+EARLY = Path(os.environ["EARLY_RUNS"]); EPOCHS = upto(10, 20, 30, 40, 50, 100, 250, 500, 1000)
 mi = lambda x, *c: H(x) + H(*c) - H(x, *c)
 
 
