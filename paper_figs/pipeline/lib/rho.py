@@ -7,7 +7,6 @@ import pandas as pd
 R = SWEEP
 grid = np.stack(np.meshgrid(np.arange(10), np.arange(10))).reshape(2, -1).T.astype(float)
 G = np.exp(-0.5 * ((grid[:, None] - grid[None]) ** 2).sum(-1) / 2.0 ** 2)
-G /= G.sum(axis=1)
 W = G / G.sum(-1, keepdims=True)
 
 
@@ -16,7 +15,7 @@ def one(k):
     run = f"former_{s}" if cond == "former" else f"parasite_{s}"
     f = "weights-parasite.npy" if cond == "parasite" else "weights.npy"
     w = np.load(R / run / "simulations" / run / "storage" / f"{e:06d}" / f, allow_pickle=True)[0]
-    return float(np.tanh(5.0 * (W @ w["predict"])).mean())
+    return float(np.tanh(6.0 * (W @ w["predict"])).mean())
 
 
 b = pd.read_csv("bump.csv")
