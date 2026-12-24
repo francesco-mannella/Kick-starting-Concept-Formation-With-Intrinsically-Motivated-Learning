@@ -40,7 +40,7 @@ for number in (7,):
         for side in ("left", "bottom"):
             ax.spines[side].set_color(GRID)
         ax.tick_params(colors=INK2, labelsize=15)
-        ax.set_title(title, color=INK, fontsize=18, loc="left")
+        ax.set_title(title, color=INK, fontsize=17, loc="left")
         ax.set_xlabel("Epoch", color=INK2, fontsize=16)
         for name in COLORS:
             s = sub[(sub["key"] == key) & (sub["series"] == name)].sort_values("epoch")

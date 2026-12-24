@@ -48,6 +48,9 @@ for ax, title, (_, key, ylim) in zip(axes, TITLES, PANELS):
 
 ax = axes[2]
 never_x = max(e for r in reached.values() for e in r.values() if e is not None) + 150
+short = never_x <= 650
+if short:
+    never_x = 760
 rng = np.random.default_rng(0)
 for i, (label, _) in enumerate(SERIES):
     values = list(reached[label].values())
@@ -68,8 +71,8 @@ for ax, title in zip(axes, TITLES):
 ax = axes[2]
 ax.set_yticks(range(len(SERIES)), ["agent", "former\nparasite"], color=INK2)
 ax.set_ylim(-0.6, len(SERIES) - 0.4)
-ax.axvline(never_x - 75, color=GRID, linewidth=1.5)
-ax.set_xticks([0, 250, 500, never_x], ["0", "250", "500", "never"])
+ax.axvline(never_x - (130 if short else 75), color=GRID, linewidth=1.5)
+ax.set_xticks([0, 250, 500, never_x], ["0", "250", "500", "not\nreached" if short else "never"])
 ax.set_xlim(-25, never_x + 90)
 
 handles, labels = axes[0].get_legend_handles_labels()
