@@ -1,8 +1,7 @@
 #!/bin/bash
-# Fig 8 (each goal imposed on 90 object copies; agent, parasite, former parasite) and Fig S1 (goal map of the demo seed); missing runs are simulated, NPROC at a time
+# Fig 8 (each goal imposed on 90 object copies; agent, parasite, former parasite) and Fig S1 (goal map of the demo seed); missing runs are simulated, NPROC at a time; REPLAY_ONLY: only the simulations, of the SEEDS and GOAL_GROUPS given
 source "$(dirname "$0")/config.sh"
 set -e
-need_demo
 G=$AN/goals; EPOCHS=$(upto 50 100 250 500)
 mkdir -p $G/out $G/log $G/ckpt/former $OUT/goals
 # checkpoints as goals2.py reads them: parasite/ is the sweep, former/parasite_<seed> the runs of former_<seed>
@@ -10,12 +9,13 @@ ln -sfn $SWEEP $G/ckpt/parasite
 for s in $(seed_list); do mkdir -p $G/ckpt/former/parasite_$s/simulations; ln -sfn $SWEEP/former_$s/simulations/former_$s $G/ckpt/former/parasite_$s/simulations/parasite_$s; done
 export S=$G CKPT=$G/ckpt
 cd $PIPE/lib
-jobs=$(for c in 0 1 2 3; do for e in $EPOCHS; do for s in $(seed_list); do for g in agent parasite former; do
+jobs=$(for c in 0 1 2 3; do for e in $EPOCHS; do for s in $(seed_list); do for g in ${GOAL_GROUPS:-agent parasite former}; do
   [ -f $G/out/$(printf %s_%d_%06d_%d.npz $g $s $e $c) ] || echo "$g $s $e $c"; done; done; done; done)
 if [ -n "$jobs" ]; then
   echo "$jobs" | capped ${MEM:-40G} xargs -P ${NPROC:-12} -L1 sh -c "$PY -W ignore goals2.py \$0 \$1 \$2 \$3 4 > $G/log/\$0_\$1_\$2_\$3.out 2>&1"
 fi
 [ -z "$REPLAY_ONLY" ] || exit 0
+need_demo
 for e in $EPOCHS; do $PY goals_analyse.py $e agent,parasite,former ${NPROC:-12}; done
 # Supplement table: other TOP and PCT at the last epoch
 for v in "5 95" "20 95" "10 80" "10 99"; do TOP=${v% *} PCT=${v#* } $PY goals_analyse.py $LAST agent,parasite,former ${NPROC:-12}; done
