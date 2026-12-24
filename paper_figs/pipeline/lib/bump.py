@@ -58,7 +58,7 @@ for s in SEEDS:
         prev = None
         for e in EPOCHS:
             w = np.load(ck(run, e) / wf, allow_pickle=True)[0]
-            row = {"cond": cond, "seed": s, "epoch": e, "rho": float(np.tanh(5.0 * (K @ w["predict"])).mean())}
+            row = {"cond": cond, "seed": s, "epoch": e, "rho": float(np.tanh(6.0 * (K @ w["predict"])).mean())}
             matched = []
             for m in MAPS:
                 spread = np.sqrt(((base[m] - base[m].mean(1, keepdims=True)) ** 2).sum(0).mean())
