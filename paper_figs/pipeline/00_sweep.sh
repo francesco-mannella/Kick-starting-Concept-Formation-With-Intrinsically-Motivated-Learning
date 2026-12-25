@@ -7,19 +7,20 @@ EPOCHS=${EPOCHS:-$((LAST+1))}; LAST=$((EPOCHS-1))
 ALL=${SEEDS_MAIN%-*}-${SEEDS_PEER#*-}
 range(){ seq ${1%-*} ${1#*-}; }
 ROOT=$SWEEP; P=$STUDY/runs/pipeline.log; PEER_ROOT=$PEER_STUDY/runs/sweep; PEER_LOG=$PEER_STUDY/runs/pipeline.log
-NAME="gray visual input with arm and gripper, competence update averaged over repeated goals, corrected competence kernel, one-frame visual update"
-DESC="As knorm2sigma3inv001gfb, the paper's sweep, except for the visual input: 24x24 grayscale fovea (luminance 0.299 R, 0.587 G, 0.114 B of the colour image, white background, all visible bodies, arm about 0.7, object about 0.11) instead of the binary object-only retina (visual_gray=True, visual_binary=False), the competence update, which averages the values of a goal repeated in the batch instead of keeping the last one (predictor_dup_mean=True), and the kernel of the global competence, whose weights now sum to 1 for each node (before, nodes near the border of the grid counted too much), with the competence gain raised from 5 to 6 (decay=6.0) to keep the previous level of competence, and the visual map update, which now learns only at match events, from the one frame that selected the goal (among the frames whose winner was the goal, the closest to its prototype), modulated by the match like the other maps, instead of from all 25 frames before each goal selection. Seeds $SEEDS_MAIN trained on $MAIN_HOST, $SEEDS_PEER on $PEER_HOST. Analyses by the rebuilt scripts: switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN."
-OPTS=(-o 'local_comp_norm=True' -o 'local_decay=2.0' -o 'internal_sigma=3.0' -o 'policy_prune=0.0' -o 'map_update="ema"' -o 'map_ema_eta=1.0' -o 'policy_update="ema"' -o 'policy_ema_eta=1.0'
+NAME="paper sweep with map neighbourhood sigma 5"
+DESC="The paper's sweep (paper20: 24x24 gray visual input, predictor_dup_mean=True, decay=6.0, one-frame visual update) with a wider initial neighbourhood of the map updates: internal_sigma=5.0 instead of 3.0. Everything else is the same. Seeds 100-109 are the runs of mainsigma5 (code 425e334, no snapshots between tests); seeds 110-119 were trained later with the same model code and weights also saved every 10 epochs without evaluation (snapshot_every=10), for Fig 7. Analyses by the rebuilt scripts: switch small/large deviation thresholds 10/30 deg; no toward/away, node-moved or proprio-out-of-range values; no p values against MIN."
+OPTS=(-o 'local_comp_norm=True' -o 'local_decay=2.0' -o 'internal_sigma=5.0' -o 'policy_prune=0.0' -o 'map_update="ema"' -o 'map_ema_eta=1.0' -o 'policy_update="ema"' -o 'policy_ema_eta=1.0'
   -o 'obj_set="grasp3t"' -o 'obj_pos_kind={"still":[16.14,6.2],"movable":[16.14,6.2],"controllable":[16.14,6.2]}'
   -o 'obj_stretch_conditions=[1]' -o 'obj_rotation_conditions=[0.0,0.392699,0.785398]' -o 'policy_base_arm=[0.8,-1.3,-1.3]'
-  -o 'policy_base=1.3' -o 'visual_pixels=24' -o 'visual_binary=False' -o 'visual_gray=True' -o 'visual_size=576' -o 'fovea_range=8.0' -o 'match_incr_inv=0.01' -o 'goal_uniform_fallback=True' -o 'predictor_dup_mean=True' -o 'decay=6.0')
+  -o 'policy_base=1.3' -o 'visual_pixels=24' -o 'visual_binary=False' -o 'visual_gray=True' -o 'visual_size=576' -o 'fovea_range=8.0' -o 'match_incr_inv=0.01' -o 'goal_uniform_fallback=True' -o 'predictor_dup_mean=True' -o 'decay=6.0' -o 'snapshot_every=10')
 cd $CODE/src; mkdir -p $ROOT
 [ -f $ROOT/runs.db ] || $PY -c "import sqlite3,sys; sqlite3.connect(sys.argv[1]).execute('PRAGMA journal_mode=WAL')" $ROOT/runs.db
 M(){ echo "$(date '+%F %T') $*" >> $P; }
 stage(){ # stage SEEDS STAGE
   $PY launch_fig567.py --root $ROOT --seeds $1 --epochs $EPOCHS --pretrain-epoch $LAST --stages $2 --max-parallel 10 "${OPTS[@]}" >> $ROOT/launch_$2_$1.out 2>&1
   for s in $(seq ${1%-*} ${1#*-}); do n=$(printf parasite_%03d $s); [ $2 != parasite ] || grep -q '"visual_gray": true' $ROOT/$n/sim.log || { M "$ROLE $n is NOT gray, stop"; exit 1; }
-    [ $2 != parasite ] || grep -q '"predictor_dup_mean": true' $ROOT/$n/sim.log || { M "$ROLE $n has no predictor_dup_mean, stop"; exit 1; }; done
+    [ $2 != parasite ] || grep -q '"predictor_dup_mean": true' $ROOT/$n/sim.log || { M "$ROLE $n has no predictor_dup_mean, stop"; exit 1; }
+    grep -q '"internal_sigma": 5.0' $ROOT/$n/sim.log || { M "$ROLE $n is NOT sigma 5, stop"; exit 1; }; done
   if grep -qE " (failed|blocked) " $ROOT/progress.txt; then M "$ROLE $2 FAILED: $(grep -E ' (failed|blocked) ' $ROOT/progress.txt | tr '\n' ';')"; exit 1; fi
 }
 gain(){ # gain SEEDS
@@ -60,7 +61,7 @@ $PY tip_kinematics.py $COMMON --name "$NAME" --desc "$DESC" > $ROOT/analysis_tip
 $PY map_flexibility.py $COMMON --name "$NAME" --desc "$DESC" > $ROOT/analysis_flex.out 2>&1; M "m2 flex exit $?"
 $PY behaviour_affordance.py record --root $ROOT --seeds $ALL --epoch $LAST --out $ROOT/analysis/aff_records --parallel 4 > $ROOT/analysis_aff.out 2>&1; M "m2 aff record exit $?"
 $PY affordance_page.py --root $ROOT/analysis/aff_records --out $ROOT/analysis --seeds $ALL --id $ID --source aff --parallel 2 \
-  --name "$NAME" --desc "$DESC" --date $(date +%F) --sigma 3 --maps 'ema 1' >> $ROOT/analysis_aff.out 2>&1; M "m2 aff page exit $?"
+  --name "$NAME" --desc "$DESC" --date $(date +%F) --sigma 5 --maps 'ema 1' >> $ROOT/analysis_aff.out 2>&1; M "m2 aff page exit $?"
 $PY affordance_verify.py --dir $ROOT/analysis/aff_records --entry $ROOT/analysis/artifact/aff/entry.json >> $ROOT/analysis_aff.out 2>&1; M "m2 aff verify exit $?"
 M "m2 ACTIVE ANALYSES DONE"
 wait $FORMER || { M "m2 former FAILED"; exit 1; }; M "m2 FORMER DONE"

@@ -28,7 +28,7 @@ print(f"code check {sys.argv[3]} 20 epochs: {len(common)} values compared, {len(
 sys.exit(0 if common and not diff else 1)
 PYEOF
 [ $? = 0 ] || { L "code check FAILED"; exit 1; }
-grep -q '"visual_gray": true' $B/ctrl/former_$S0/sim.log || { L "ctrl run NOT gray"; exit 1; }
+grep -q '"visual_gray": true' $B/ctrl/former_$S0/sim.log && grep -q '"internal_sigma": 5.0' $B/ctrl/former_$S0/sim.log || { L "ctrl run NOT gray or NOT sigma 5"; exit 1; }
 for pair in "pol comp" "polcomp sens"; do
   for arm in $pair; do train $arm $SEEDS $RESET_EPOCHS & done
   wait; L "train done $pair"

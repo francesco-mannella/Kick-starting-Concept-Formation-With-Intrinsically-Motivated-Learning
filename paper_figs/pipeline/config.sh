@@ -4,7 +4,7 @@ CODE=${CODE:-$(cd "$PIPE/../.." && pwd)}
 : "${STUDY:?export STUDY=<study folder>}"
 export STUDY
 # name of the sweep in reports, pages and temporary files
-ID=${ID:-knorm2sigma3inv001gfbgraydup}
+ID=${ID:-papersigma5}
 SWEEP=$STUDY/runs/sweep
 # trained and replayed on MAIN_HOST and on PEER_HOST
 SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
@@ -17,7 +17,7 @@ upto(){ local e; for e in "$@"; do [ $e -ge $LAST ] || echo $e; done; echo $LAST
 if [ $LAST -le 500 ]; then EVENT_EPOCHS=$(upto 0 50 100 150 200 250 350 | xargs); RESET_EPOCHS=$((LAST+1)); else EVENT_EPOCHS=$(upto 0 250 500 750 1000 1250 | xargs); RESET_EPOCHS=500; fi
 export EVENT_EPOCHS
 N_EVENT=$((3 * $(echo $EVENT_EPOCHS | wc -w))); N_ENT=$((5 + $(upto 250 500 1000 | wc -l))); N_EMP=$((4 * $(upto 50 100 250 500 1000 | wc -l)))
-# runs with checkpoints at epochs 10-40 (Fig 7); a sweep without them needs a rerun of its first 60 epochs
+# runs with checkpoints at epochs 10-40 (Fig 7): the sweep saves them (snapshot_every=10); older sweeps need a rerun of their first 60 epochs
 EARLY_RUNS=${EARLY_RUNS:-$SWEEP}
 OUT=$STUDY/rebuild
 PY=${PY:-$HOME/venv3/bin/python}
