@@ -74,7 +74,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         jobs = [(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))]
     else:
-        jobs = [(s, k, e) for s in ("parasite", "former") for k in SEEDS for e in (0, 250, 500, 750, 1000, 1250, 1499)]
+        jobs = [(s, k, e) for s in __import__("os").environ.get("EVENT_STAGES", "parasite former").split() for k in SEEDS for e in map(int, __import__("os").environ["EVENT_EPOCHS"].split())]
     with ProcessPoolExecutor(int(__import__('os').environ.get('NPROC', 9)), max_tasks_per_child=1) as pool:
         for name, epoch in pool.map(job, *zip(*jobs)):
             print(name, epoch, flush=True)

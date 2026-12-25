@@ -11,6 +11,12 @@ SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
 export SEEDS=${SEEDS:-100-119}
 seed_list(){ local p; for p in ${SEEDS//,/ }; do seq ${p%-*} ${p#*-}; done; }
 AN=$STUDY/analyses
+# last epoch of the study: 1499, or 500 for the short version (its runs have 501 epochs, so that the last checkpoint is 500)
+export LAST=${LAST:-1499}
+upto(){ local e; for e in "$@"; do [ $e -ge $LAST ] || echo $e; done; echo $LAST; }
+if [ $LAST -le 500 ]; then EVENT_EPOCHS=$(upto 0 50 100 150 200 250 350 | xargs); RESET_EPOCHS=$((LAST+1)); else EVENT_EPOCHS=$(upto 0 250 500 750 1000 1250 | xargs); RESET_EPOCHS=500; fi
+export EVENT_EPOCHS
+N_EVENT=$((3 * $(echo $EVENT_EPOCHS | wc -w))); N_ENT=$((5 + $(upto 250 500 1000 | wc -l))); N_EMP=$((4 * $(upto 50 100 250 500 1000 | wc -l)))
 # runs with checkpoints at epochs 10-40 (Fig 7); a sweep without them needs a rerun of its first 60 epochs
 EARLY_RUNS=${EARLY_RUNS:-$SWEEP}
 OUT=$STUDY/rebuild

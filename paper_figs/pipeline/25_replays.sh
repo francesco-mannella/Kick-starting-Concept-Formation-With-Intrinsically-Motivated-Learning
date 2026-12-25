@@ -8,9 +8,9 @@ LOG=runs/replays.log; ALL=$SEEDS; WAIT=${WAIT:-120}
 EV=$SWEEP/analysis/events_lost; EM=$AN/emp/mind2/out2; EN=$AN/ent/mind2/rec_gray
 VERSION=$(git -C $CODE describe --always --dirty)
 M(){ echo "$(date '+%F %T') $ROLE $*" | tee -a $STUDY/$LOG; }
-# files, not exit codes, decide: per seed 21 event files and 9 entropy records (seeds $1), 24 empowerment chunks (seeds $2)
-missing(){ local s n=0; for s in $(SEEDS=$1 seed_list); do n=$((n + 30 - $(ls $EV/*_${s}_*.json $EN/${s}_*[0-9].npz 2>/dev/null | wc -l))); done
-  for s in $(SEEDS=$2 seed_list); do n=$((n + 24 - $(ls $EM/emp2_${s}_*.npz 2>/dev/null | wc -l))); done; echo $n; }
+# files, not exit codes, decide: per seed N_EVENT event files and N_ENT entropy records (seeds $1), N_EMP empowerment chunks (seeds $2)
+missing(){ local s n=0; for s in $(SEEDS=$1 seed_list); do n=$((n + N_EVENT + N_ENT - $(ls $EV/*_${s}_*.json $EN/${s}_*[0-9].npz 2>/dev/null | wc -l))); done
+  for s in $(SEEDS=$2 seed_list); do n=$((n + N_EMP - $(ls $EM/emp2_${s}_*.npz 2>/dev/null | wc -l))); done; echo $n; }
 # seeds of $1 not in EMP_EXTRA
 own_emp(){ local x=" $(SEEDS=$EMP_EXTRA seed_list | paste -sd' ') "; SEEDS=$1 seed_list | while read s; do [[ $x == *" $s "* ]] || echo $s; done | paste -sd,; }
 # the three replays run at the same time; empowerment takes most of the time and the cores

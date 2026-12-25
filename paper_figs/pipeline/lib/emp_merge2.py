@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import STUDY, SWEEP, AN, OUT
 import sys, glob
 import numpy as np, pandas as pd
@@ -30,10 +30,10 @@ for seed in seeds:
     o = np.argsort(np.concatenate([z["idx"] for z in zs]))
     cat = lambda k, ax: np.concatenate([z[k] for z in zs], axis=ax)
     G, O = groups(weights(seed, epoch))
-    O_fixed = groups(weights(seed, 1499))[1]
+    O_fixed = groups(weights(seed, LAST))[1]
     base = dict(node0=cat("node0", 0)[o], nodes=np.arange(100), e_free=cat("e_free", 0)[o], p_free=cat("p_free", 0)[o].astype(float),
                 E=cat("E", 1)[:, o].astype(int), P=cat("P", 1)[:, o].astype(float))
-    for mode, Og in (("relearned", O), ("fixed1499", O_fixed)):
+    for mode, Og in (("relearned", O), (f"fixed{LAST}", O_fixed)):
         for name, r in analyse(dict(G=G, O=Og, **base)).items():
             rows.append(dict(seed=seed, epoch=epoch, mode=mode, effect=name, **r))
     print("seed", seed, "epoch", epoch, "done", flush=True)

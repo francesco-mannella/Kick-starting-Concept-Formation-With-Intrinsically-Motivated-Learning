@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import STUDY, SWEEP, AN, OUT
 from multiprocessing import Pool
 from pathlib import Path
@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 R = SWEEP
-EPOCHS = list(range(0, 1500, 50)) + [1499]
+EPOCHS = list(range(0, LAST, 50)) + [LAST]
 
 
 def one(s):
@@ -39,5 +39,5 @@ a = pd.DataFrame(rows).groupby(["cond", "epoch"])[["cross", "cross_null"]].mean(
 b = pd.read_csv("bump.csv").groupby(["cond", "epoch"])[["rho", "touch", "touch_null", "proprio", "proprio_null"]].mean()
 log = pd.read_csv("log.csv").groupby(["cond", "epoch"])[["mean_lr", "mean_sigma"]].mean()
 j = b.join(a).join(log)
-e = [0, 50, 100, 150, 200, 250, 300, 500, 1000, 1499]
+e = [0, 50, 100, 150, 200, 250, 300, 500, 1000, LAST]
 print(j[j.index.get_level_values("epoch").isin(e)].round(2).to_string())

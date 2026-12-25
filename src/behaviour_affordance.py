@@ -78,12 +78,12 @@ def load_main(root, seed, epoch):
     import __main__
 
     import box2dsim  # noqa: F401
-    from policy_stats import load
     from SMMain import Main
 
     __main__.Main = Main
     name = f"parasite_{seed:03d}"
-    main, _ = load(f"{root}/{name}/simulations/{name}/storage", epoch, "data.npy")
+    main = np.load(f"{root}/{name}/simulations/{name}/storage/{epoch:06d}/main.dump.npy", allow_pickle=True)[0]
+    main.params.use_wandb = False
     main.params.motor_noise, main.epoch = 0.0, epoch
     return main
 

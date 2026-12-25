@@ -7,16 +7,16 @@ M(){ echo "$(date '+%F %T') $*" >> $L; }
 EM=$AN/emp/mind2/out2; XS=${STUDY#$HOME/}; WAIT=${WAIT:-120}
 count(){ local s; for s in $(SEEDS=$1 seed_list); do ls $EM/emp2_${s}_*.npz 2>/dev/null; done | wc -l; }
 ck(){ echo parasite_$1/simulations/parasite_$1/storage/$(printf %06d $2)/main.dump.npy; }
-host(){ local X=$1 S=$2 P=$3 s e N=$((24 * $(SEEDS=$2 seed_list | wc -l)))
+host(){ local X=$1 S=$2 P=$3 s e N=$((N_EMP * $(SEEDS=$2 seed_list | wc -l)))
   [ $(count $S) -lt $N ] || { M "$X done: all $N chunks already here"; return; }
-  ready(){ for s in $(SEEDS=$S seed_list); do [ -f $SWEEP/$(ck $s 1499) ] || return 1; done; }
+  ready(){ for s in $(SEEDS=$S seed_list); do [ -f $SWEEP/$(ck $s $LAST) ] || return 1; done; }
   until ready; do sleep $WAIT; done
   M "$X start $(git -C $CODE describe --always --dirty), seeds $S, $P processes"
   ssh -n $SSHO $X "mkdir -p $XS/runs/sweep" && rsync -a --delete -e "ssh $SSHO" $CODE/ $X:$XS/code/ &&
-    (cd $SWEEP && rsync -aR -e "ssh $SSHO" $(for s in $(SEEDS=$S seed_list); do for e in 50 100 250 500 1000 1499; do ck $s $e; done; done) $X:$XS/runs/sweep/) ||
+    (cd $SWEEP && rsync -aR -e "ssh $SSHO" $(for s in $(SEEDS=$S seed_list); do for e in $(upto 50 100 250 500 1000); do ck $s $e; done; done) $X:$XS/runs/sweep/) ||
     { M "$X FAILED: copy"; return; }
   # tmux: a job left in the background by ssh keeps the connection open on davide
-  ssh -n $SSHO $X "cd $XS/code/paper_figs/pipeline && tmux new -d -s emp_extra 'STUDY=\$HOME/$XS SEEDS=$S REPLAY_ONLY=1 NPROC=$P MEM=$((2 * P + 4))G nice -n 10 bash 40_empowerment.sh > \$HOME/$XS/emp_extra.out 2>&1'" ||
+  ssh -n $SSHO $X "cd $XS/code/paper_figs/pipeline && tmux new -d -s emp_extra 'LAST=$LAST STUDY=\$HOME/$XS SEEDS=$S REPLAY_ONLY=1 NPROC=$P MEM=$((2 * P + 4))G nice -n 10 bash 40_empowerment.sh > \$HOME/$XS/emp_extra.out 2>&1'" ||
     { M "$X FAILED: start"; return; }
   sleep 30
   # pgrep exit 1: finished; any other failure of ssh: try again
@@ -26,4 +26,4 @@ host(){ local X=$1 S=$2 P=$3 s e N=$((24 * $(SEEDS=$2 seed_list | wc -l)))
 }
 for h in $EMP_EXTRA_HOSTS; do IFS=: read X S P <<< "$h"; host $X $S $P & done
 wait
-n=$(count $EMP_EXTRA); N=$((24 * $(SEEDS=$EMP_EXTRA seed_list | wc -l))); M "FINISHED: $n of $N chunks"
+n=$(count $EMP_EXTRA); N=$((N_EMP * $(SEEDS=$EMP_EXTRA seed_list | wc -l))); M "FINISHED: $n of $N chunks"

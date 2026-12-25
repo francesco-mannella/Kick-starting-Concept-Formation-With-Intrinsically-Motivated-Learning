@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import STUDY, SWEEP, AN, OUT
 from multiprocessing import Pool
 from pathlib import Path
@@ -26,7 +26,7 @@ def pattern(a):
 
 def one(seed):
     rng = np.random.default_rng(seed)
-    w = np.load(R / f"parasite_{seed}/simulations/parasite_{seed}/storage/001499/weights.npy", allow_pickle=True)[0]
+    w = np.load(R / f"parasite_{seed}/simulations/parasite_{seed}/storage/{LAST:06d}/weights.npy", allow_pickle=True)[0]
     G = KMeans(6, n_init=50, random_state=0).fit_predict(w["policy"].T)
     C = KMeans(9, n_init=50, random_state=0).fit_predict(PCA(10, random_state=0).fit_transform(w["visual"].T))
     tr = pd.read_pickle(f"tr_{seed}.pkl")

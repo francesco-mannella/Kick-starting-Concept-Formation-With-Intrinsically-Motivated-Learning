@@ -48,6 +48,9 @@ for ax, title, (_, key, ylim) in zip(axes, TITLES, PANELS):
 
 ax = axes[2]
 never_x = max(e for r in reached.values() for e in r.values() if e is not None) + 150
+short = never_x <= 650
+if short:
+    never_x = 760
 rng = np.random.default_rng(0)
 for i, (label, _) in enumerate(SERIES):
     values = list(reached[label].values())
@@ -55,7 +58,7 @@ for i, (label, _) in enumerate(SERIES):
     ax.scatter(x, i + rng.uniform(-0.15, 0.15, len(x)), color=COLORS[label], marker=STYLES[label][1], s=90, zorder=3)
     # a replication that never reaches the threshold counts as later than any epoch
     med = np.median([np.inf if v is None else v for v in values])
-    assert np.isfinite(med), f"half or more of the {label} replications never reach the threshold"
+    med = min(med, never_x)
     ax.plot([med] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=2.5)
     print(label, sorted(values, key=lambda v: 1e9 if v is None else v))
 
@@ -68,8 +71,8 @@ for ax, title in zip(axes, TITLES):
 ax = axes[2]
 ax.set_yticks(range(len(SERIES)), ["agent", "former\nparasite"], color=INK2)
 ax.set_ylim(-0.6, len(SERIES) - 0.4)
-ax.axvline(never_x - 75, color=GRID, linewidth=1.5)
-ax.set_xticks([0, 250, 500, never_x], ["0", "250", "500", "never"])
+ax.axvline(never_x - (130 if short else 75), color=GRID, linewidth=1.5)
+ax.set_xticks([0, 250, 500, never_x], ["0", "250", "500", "not\nreached" if short else "never"])
 ax.set_xlim(-25, never_x + 90)
 
 handles, labels = axes[0].get_legend_handles_labels()

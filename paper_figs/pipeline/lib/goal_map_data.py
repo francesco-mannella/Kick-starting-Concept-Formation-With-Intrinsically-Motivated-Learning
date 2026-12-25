@@ -1,15 +1,15 @@
 import os
 import numpy as np
 import emp2 as m
-from config import AN
+from config import AN, LAST
 
 DS = int(os.environ["DEMO_SEED"]); G = AN / "goals"
-a = m.Agent(G / "ckpt/parasite", DS, 1499, 0, 1, 200); d = a.ds
+a = m.Agent(G / "ckpt/parasite", DS, LAST, 0, 1, 200); d = a.ds
 d["r"] = np.round(d.rot0 / (np.pi / 8)).astype(int)
 obj = np.unique([f"{x}_{y:.3f}" for x, y in zip(d.context, d.r.astype(float))], return_inverse=True)[1]
-z = np.load(G / f"out/agent_{DS}_001499_0.npz"); assert (z["obj_full"] == obj).all()
+z = np.load(G / f"out/agent_{DS}_{LAST:06d}_0.npz"); assert (z["obj_full"] == obj).all()
 np.savez(G / f"map{DS}.npz", free=z["free"], obj=obj, ctx=d.context.values, r=d.r.values, stretch=d.stretch.values, idx=z["idx"])
-z = [np.load(G / f"out/agent_{DS}_001499_{k}.npz") for k in range(4)]
+z = [np.load(G / f"out/agent_{DS}_{LAST:06d}_{k}.npz") for k in range(4)]
 q = np.argsort(np.concatenate([x["nodes"] for x in z])); c = lambda k: np.concatenate([x[k] for x in z])[q]
 assert (np.sort(np.concatenate([x["nodes"] for x in z])) == np.arange(100)).all()
 T, R = c("T") >= 0, c("R"); d = np.arange(100); obj = z[0]["obj_full"][z[0]["idx"]]

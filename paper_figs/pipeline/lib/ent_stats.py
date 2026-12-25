@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST, upto
 from config import STUDY, SWEEP, AN, OUT
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -42,7 +42,7 @@ def visual_groups(w):
 
 def job(sweep, seed, epoch, per_cell):
     d = np.load(BASE / f"rec_{sweep}" / f"{seed}_{epoch:06d}_{per_cell}.npz")
-    last = np.load(BASE / f"rec_{sweep}" / f"{seed}_001499_40.npz")
+    last = np.load(BASE / f"rec_{sweep}" / f"{seed}_{LAST:06d}_40.npz")
     node, j = d["node"], d["joints"].astype(float)
     C = visual_groups(d["visual"])[node]
     G = KMeans(6, n_init=50, random_state=0).fit_predict(d["policy"].T)[node]
@@ -64,7 +64,7 @@ def job(sweep, seed, epoch, per_cell):
         acc.append(r)
     row.update(pd.DataFrame(acc).mean().to_dict())
     share = None
-    if epoch == 1499:
+    if epoch == LAST:
         acc = []
         for _ in range(100):
             s = rng.choice(idx, 100, replace=False)
@@ -79,7 +79,7 @@ def job(sweep, seed, epoch, per_cell):
 
 if __name__ == "__main__":
     sweep = sys.argv[1]
-    jobs = [(sweep, s, e, 40) for s in SEEDS for e in (250, 500, 1000, 1499)]
+    jobs = [(sweep, s, e, 40) for s in SEEDS for e in upto(250, 500, 1000)]
     jobs += [(sweep, s, e, 120) for s in SEEDS for e in (50, 100, 150, 200, 250)]
     with ProcessPoolExecutor(int(sys.argv[2])) as pool:
         res = list(pool.map(job, *zip(*jobs)))

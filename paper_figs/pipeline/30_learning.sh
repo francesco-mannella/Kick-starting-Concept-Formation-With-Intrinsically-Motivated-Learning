@@ -3,7 +3,7 @@
 source "$(dirname "$0")/config.sh"
 set -e
 need=0
-for s in $(seed_list); do [ $(ls $SWEEP/analysis/events_lost/*_${s}_*.json 2>/dev/null | wc -l) -eq 21 ] || need=1; done
+for s in $(seed_list); do [ $(ls $SWEEP/analysis/events_lost/*_${s}_*.json 2>/dev/null | wc -l) -eq $N_EVENT ] || need=1; done
 if [ $need = 1 ]; then capped ${MEM:-20G} $PY $PIPE/lib/events_run.py; fi
 [ -z "$REPLAY_ONLY" ] || exit 0
 mkdir -p $OUT/bump && cd $OUT/bump
