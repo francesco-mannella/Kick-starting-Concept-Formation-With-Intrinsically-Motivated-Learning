@@ -66,8 +66,8 @@ ax[0].spines[["top", "right"]].set_visible(False)
 paired(ax[1], ["same_node", "same_C", "same_G"], ["same node", "same C", "same G"], "fraction of consecutive goal pairs")
 P = ["AAA", "AAB", "ABA", "ABB", "ABC"]
 paired(ax[2], ["H_Cnext", "I_G"], [r"H($C_{k+1}$ | $C_k$)", r"I($G_{k+1}$; $G_k$ | $C_{k+1}$)"], "bits", df=mg)
-paired(ax[3], ["nmi_C1", "nmi_G1", "nmi_obj"], ["C of goal 1", "G of goal 1", "object"], "normalised mutual information", df=mg)
-titles = ["a  Goals per episode", "b  Consecutive goals, all", "c  Information, distinct goals", "d  Clusters of distinct goals 2 and 3"]
+paired(ax[3], ["nmi_C1", "nmi_G1", "nmi_obj"], ["visual group\nof goal 1 ($C_1$)", "region of\ngoal 1 ($G_1$)", "object"], "normalized MI with the\ncluster of goals 2 and 3", df=mg)
+titles = ["a  Goals per episode", "b  Consecutive goals, all", "c  Information, distinct goals", "d  How the start predicts goals 2 and 3"]
 for a, t in zip(ax, titles):
     a.set_title(t, loc="left", fontsize=12)
     a.set_ylim(0, a.get_ylim()[1] * 1.12)
