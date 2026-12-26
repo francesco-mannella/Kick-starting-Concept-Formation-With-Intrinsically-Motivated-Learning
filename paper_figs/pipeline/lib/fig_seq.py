@@ -70,7 +70,7 @@ paired(ax[3], ["nmi_C1", "nmi_G1", "nmi_obj"], ["C of goal 1", "G of goal 1", "o
 titles = ["a  Goals per episode", "b  Consecutive goals, all", "c  Information, distinct goals", "d  Clusters of distinct goals 2 and 3"]
 for a, t in zip(ax, titles):
     a.set_title(t, loc="left", fontsize=12)
-    a.set_ylim(0, a.get_ylim()[1] * 1.12)
+    a.set_ylim(0, a.get_ylim()[1] * 1.25)
     a.legend(frameon=False, fontsize=8.5)
 
 seqs, cl = np.array(clusters["seqs"]), np.array(clusters["cl"])
@@ -100,7 +100,7 @@ assert start == d["rows"]
 K = len(segs)
 fig, axes = plt.subplots(3, K, figsize=(3 * K, 8.2), gridspec_kw={"height_ratios": [1.15, 1, 1]}, squeeze=False)
 arm = ["Base", "Arm1", "Arm2", "Arm3", "Claw11", "Claw12", "Claw21", "Claw22"]
-pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["movable", "still"] for p in st.get(n, [])])
+pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["still", "movable", "controllable"] for p in st.get(n, [])])
 lo, hi = pts.min(0) - 0.5, pts.max(0) + 0.5
 half = (hi - lo).max() / 2
 mid = (lo + hi) / 2
@@ -115,7 +115,7 @@ for k, s in enumerate(segs):
         for name in arm:
             for p in st[name]:
                 a.add_patch(Polygon(p, closed=True, fc="none", ec=colour, lw=1.3 if first or last else 0.6, alpha=alpha))
-        for p in st.get("movable", st.get("still")):
+        for p in next(st[n] for n in ("still", "movable", "controllable") if n in st):
             a.add_patch(Polygon(p, closed=True, fc="#e8b04a" if last else "none", ec="#35803a" if first else "#9a6a10", lw=1 if first or last else 0.4, alpha=1 if last else 0.7 if first else 0.2))
     a.set(xlim=(mid[0] - half, mid[0] + half), ylim=(mid[1] - half, mid[1] + half), aspect="equal", xticks=[], yticks=[])
     a.set_title(f"goal {k + 1}:  t = {s['t0']} to {s['t1']}\ntouch on {s['touch_steps']} steps", fontsize=10)
