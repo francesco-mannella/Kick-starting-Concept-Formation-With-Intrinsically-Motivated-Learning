@@ -99,6 +99,7 @@ for g in segs:
 assert start == d["rows"]
 K = len(segs)
 fig, axes = plt.subplots(3, K, figsize=(3 * K, 8.2), gridspec_kw={"height_ratios": [1.15, 1, 1]}, squeeze=False)
+START = "#1e9bf0"
 arm = ["Base", "Arm1", "Arm2", "Arm3", "Claw11", "Claw12", "Claw21", "Claw22"]
 pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["movable", "still"] for p in st.get(n, [])])
 lo, hi = pts.min(0) - 0.5, pts.max(0) + 0.5
@@ -108,16 +109,20 @@ cg = np.unique([s["C"] for s in segs]).tolist()
 for k, s in enumerate(segs):
     a = axes[0, k]
     n = len(s["steps"])
-    for i, st in enumerate(s["steps"]):
+    steps = s["steps"] if k == 0 else [segs[k - 1]["steps"][-1]] + s["steps"][1:]
+    for i, st in enumerate(steps):
         first, last = i == 0, i == n - 1
-        colour = "#111" if last else "#35803a" if first else "#8a8a8a"
+        colour = "#111" if last else START if first else "#8a8a8a"
         alpha = 1 if first or last else 0.18
+        z = 3 if first else 2 if last else 1
         for name in arm:
             for p in st[name]:
-                a.add_patch(Polygon(p, closed=True, fc="none", ec=colour, lw=1.3 if first or last else 0.6, alpha=alpha))
+                a.add_patch(Polygon(p, closed=True, fc="#111" if last else "none", ec=colour, lw=2 if first else 1 if last else 0.6, alpha=alpha, zorder=z))
         for p in st.get("movable", st.get("still")):
-            a.add_patch(Polygon(p, closed=True, fc="#e8b04a" if last else "none", ec="#35803a" if first else "#9a6a10", lw=1 if first or last else 0.4, alpha=1 if last else 0.7 if first else 0.2))
+            a.add_patch(Polygon(p, closed=True, fc="#e8b04a" if last else "none", ec=START if first else "#9a6a10", lw=1 if first or last else 0.4, alpha=1 if last else 0.7 if first else 0.2))
     a.set(xlim=(mid[0] - half, mid[0] + half), ylim=(mid[1] - half, mid[1] + half), aspect="equal", xticks=[], yticks=[])
+    if k == 0:
+        a.legend(handles=[Polygon([[0, 0]], fc="none", ec=START, lw=2, label="start"), Polygon([[0, 0]], fc="#111", ec="#111", label="end")], loc="upper left", frameon=False, fontsize=9)
     a.set_title(f"goal {k + 1}:  t = {s['t0']} to {s['t1']}\ntouch on {s['touch_steps']} steps", fontsize=10)
     a = axes[1, k]
     for m in range(100):
