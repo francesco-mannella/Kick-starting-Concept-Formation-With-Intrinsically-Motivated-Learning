@@ -26,20 +26,21 @@ def ms(values):
     return [round(float(v.mean()), 4), round(float(v.std(ddof=1) / np.sqrt(len(v))), 4) if len(v) > 1 else 0.0]
 
 
-def load(out, level, seed):
+def load(out, level, seed, side):
     r = dict(np.load(Path(out, "records", f"{level}_{seed}.npz")))
     r["cell"] = cell_labels(r["ctx"], r["rot0"])
     r["win"] = r["node"][:, 1]
-    r["id"] = r["win"] @ [10, 1]
+    r["side"] = side
+    r["id"] = r["win"] @ [side, 1]
     return r
 
 
 def usual_nodes(r):
-    return np.array([np.bincount(r["id"][r["cell"] == c], minlength=100).argmax() for c in range(9)])
+    return np.array([np.bincount(r["id"][r["cell"] == c]).argmax() for c in range(9)])
 
 
-def grid(ids):
-    return np.stack([ids // 10, ids % 10], -1)
+def grid(ids, side):
+    return np.stack([ids // side, ids % side], -1)
 
 
 def purity(ids, labels):
@@ -64,7 +65,7 @@ def topology(r, weights, rng):
     if len(used) > 3:
         iu = np.triu_indices(len(used), 1)
         wd = np.linalg.norm(weights.T[used][:, None] - weights.T[used][None], axis=-1)
-        gd = lambda order: np.linalg.norm(grid(order)[:, None] - grid(order)[None], axis=-1)[iu]
+        gd = lambda order: np.linalg.norm(grid(order, r["side"])[:, None] - grid(order, r["side"])[None], axis=-1)[iu]
         rho = stats.spearmanr(wd[iu], gd(used))[0]
         p_rho = (1 + sum(stats.spearmanr(wd[iu], gd(rng.permutation(used)))[0] >= rho for _ in range(PERMS))) / (PERMS + 1)
     return {"n_used": len(used), "ep_gd: same cell": dist[pair & same_size & same_rot].mean(),
@@ -84,7 +85,7 @@ def map_stats(r, wide, topo):
     pos, _, _ = sensor_tables(str(r["obj_set"]))
     on = r["touch"] > 0
     return {"nodes_won": len(share), "entropy_bits": -(share * np.log2(share)).sum(), "spread": np.linalg.norm(win - centre, axis=1).mean(),
-            "centroid_offset": np.linalg.norm(centre - 4.5), "rows_span": np.ptp(win[:, 1]) + 1, "cols_span": np.ptp(win[:, 0]) + 1,
+            "centroid_offset": np.linalg.norm(centre - (r["side"] - 1) / 2), "rows_span": np.ptp(win[:, 1]) + 1, "cols_span": np.ptp(win[:, 0]) + 1,
             "gd same cell": topo["ep_gd: same cell"], "gd same size": topo["ep_gd: same size, other rot"],
             "gd same rot": topo["ep_gd: same rot, other size"], "gd both differ": topo["ep_gd: both differ"], "n_used": topo["n_used"],
             "size_purity": topo["ctx_purity"], "cell_purity": purity(ids, r["cell"]), "size_cluster_ratio": topo["ctx_gd_ratio"],
@@ -115,7 +116,7 @@ def flexibility(base, r):
     acc = (model.predict(r["d"].reshape(len(r["d"]), -1)) == r["cell"]).mean()
     posture, stay = r["d"][:, -1], ~moved
     return {"acc_cv": cv_accuracy(r), "transfer": (acc - chance) / (ref - chance) if ref > chance else np.nan, "switch": moved.mean(),
-            "switch_dist": np.linalg.norm(r["win"][moved] - grid(usual[r["cell"][moved]]), axis=1).mean() if moved.any() else np.nan,
+            "switch_dist": np.linalg.norm(r["win"][moved] - grid(usual[r["cell"][moved]], r["side"]), axis=1).mean() if moved.any() else np.nan,
             "n_nodes": len(np.unique(r["id"])),
             "r2_rot_stay": within_r2(posture[stay], (r["rot"] - r["rot0"])[stay], r["cell"][stay]),
             "r2_str_stay": within_r2(posture[stay], r["stretch"][stay], r["cell"][stay])}
@@ -148,6 +149,7 @@ def database(root, seeds):
 
 def figures(folder, sid, name, seeds, base, wide, flex):
     path = lambda f: folder / f"{sid}_{f}.png"
+    side = base[seeds[0]]["side"]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
     for ax, key in zip(axes, ("acc_cv", "transfer", "switch")):
         ax.errorbar(FLEX, [flex[level][key][0] for level in FLEX], [flex[level][key][1] for level in FLEX], fmt="o-")
@@ -177,13 +179,13 @@ def figures(folder, sid, name, seeds, base, wide, flex):
             for n in np.unique(ids):
                 r = base[s] if filled else wide[s]
                 color = ["tab:blue", "tab:orange", "tab:green"][np.bincount(r["ctx"][r["id"] == n] - 1).argmax()]
-                ax.scatter(n // 10, n % 10, s=20 + 2 * (r["id"] == n).sum() if filled else 25, edgecolors=color, facecolors=color if filled else "none")
-        ax.set(xlim=(-.5, 9.5), ylim=(9.5, -.5), aspect="equal", title=f"seed {s}")
+                ax.scatter(n // side, n % side, s=20 + 2 * (r["id"] == n).sum() if filled else 25, edgecolors=color, facecolors=color if filled else "none")
+        ax.set(xlim=(-.5, side - .5), ylim=(side - .5, -.5), aspect="equal", title=f"seed {s}")
     fig.suptitle(f"{name}: winner nodes (filled r5s5, open only at r22s5)")
     fig.tight_layout()
     fig.savefig(path("fig3_winner_maps"), dpi=130)
     density = []
-    counts = {s: np.bincount(np.concatenate([base[s]["id"], wide[s]["id"]]), minlength=100).reshape(10, 10).T for s in seeds}
+    counts = {s: np.bincount(np.concatenate([base[s]["id"], wide[s]["id"]]), minlength=side * side).reshape(side, side).T for s in seeds}
     fig, axes = plt.subplots(rows, cols, figsize=(3 * cols, 3 * rows), squeeze=False)
     for ax, s in zip(axes.flat, seeds):
         ax.imshow(counts[s] / counts[s].sum(), cmap="YlGnBu", vmin=0, vmax=.2)
@@ -196,8 +198,8 @@ def figures(folder, sid, name, seeds, base, wide, flex):
         ids = np.concatenate([base[s]["id"], wide[s]["id"]])
         cell = np.concatenate([base[s]["cell"], wide[s]["cell"]])
         for c, (ax, usual) in enumerate(zip(axes.flat, usual_nodes(base[s]))):
-            ax.imshow(np.bincount(ids[cell == c], minlength=100).reshape(10, 10).T / (cell == c).sum(), cmap="YlGnBu", vmin=0)
-            ax.add_patch(plt.Rectangle((usual // 10 - .5, usual % 10 - .5), 1, 1, fill=False, ec="red"))
+            ax.imshow(np.bincount(ids[cell == c], minlength=side * side).reshape(side, side).T / (cell == c).sum(), cmap="YlGnBu", vmin=0)
+            ax.add_patch(plt.Rectangle((usual // side - .5, usual % side - .5), 1, 1, fill=False, ec="red"))
             ax.set_title(f"size {'SML'[c // 3]}, rotation {c % 3}")
         fig.suptitle(f"{name}: seed {s}")
         fig.savefig(path(f"density_seed{s}"), dpi=90)
@@ -210,7 +212,8 @@ def main():
     a = er.common_parser(__doc__).parse_args()
     seeds = parse_seeds(a.seeds)
     er.record_all(a.root, seeds, a.epoch, FLEX + ["lab"], a.out, a.parallel)
-    data = {level: {s: load(a.out, level, s) for s in seeds} for level in FLEX + ["lab"]}
+    side = int(np.sqrt(er.load_main(a.root, seeds[0], a.epoch).params.internal_size))
+    data = {level: {s: load(a.out, level, s, side) for s in seeds} for level in FLEX + ["lab"]}
     base, wide = data["r5s5"], data["r22s5"]
     rng = np.random.default_rng(0)
     topo = {s: topology(base[s], er.load_main(a.root, s, a.epoch).controller.stm_a.get_weights(), rng) for s in seeds}

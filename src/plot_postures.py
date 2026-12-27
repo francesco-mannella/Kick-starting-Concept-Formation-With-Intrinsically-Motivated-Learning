@@ -229,6 +229,7 @@ class MapPlot:
         params = g.params
         single = getattr(params, "visual_binary", False) or getattr(params, "visual_gray", False)
         self.tile = int(np.sqrt(params.visual_size // (1 if single else 3))) * (4 if single else 1)
+        self.side = int(np.sqrt(params.internal_size))
         self._init_plot()
 
     def _init_plot(self):
@@ -295,9 +296,9 @@ class MapPlot:
     def update(self, px, py, tx, ty, ax, ay):
         if self.map_type == "visual":
             t = self.tile
-            self._update_marker(0, np.array([py, 10 - 1 - px]) * t + 0.5, t, t, lw=2)
-            self._update_marker(1, np.array([ty, 10 - 1 - tx]) * t + 0.5, t, t)
-            self._update_marker(2, np.array([ay, 10 - 1 - ax]) * t + 0.5, t, t)
+            self._update_marker(0, np.array([py, self.side - 1 - px]) * t + 0.5, t, t, lw=2)
+            self._update_marker(1, np.array([ty, self.side - 1 - tx]) * t + 0.5, t, t)
+            self._update_marker(2, np.array([ay, self.side - 1 - ax]) * t + 0.5, t, t)
         else:
             self._update_marker(0, np.array([py, px]) + 0.5, 1, 1, lw=2)
             self._update_marker(1, np.array([ty, tx]) + 0.5, 1, 1)
@@ -310,20 +311,21 @@ def load_and_process_data(trajectory_file="trajectories.csv", weight_file="weigh
     has_sensors = "s0" in df.columns
     weights = np.load(weight_file, allow_pickle=True)[0]
 
-    dim = weights["proprio"].shape[0]
-    weights["proprio"] = weights["proprio"].reshape(dim, 10, 10)
+    dim, nodes = weights["proprio"].shape
+    map_side = int(np.sqrt(nodes))
+    weights["proprio"] = weights["proprio"].reshape(dim, map_side, map_side)
     weights["proprio"] = weights["proprio"].transpose(1, 2, 0)[:, :, -2:]
 
     weights["ssensory"] = weights["ssensory"][:40]
     dim = weights["ssensory"].shape[0]
-    weights["ssensory"] = weights["ssensory"].reshape(dim, 10, 10)
+    weights["ssensory"] = weights["ssensory"].reshape(dim, map_side, map_side)
     weights["ssensory"] = weights["ssensory"].transpose(1, 2, 0)
 
     n_visual = weights["visual"].shape[0]
     side3 = int(round((n_visual / 3) ** 0.5))
     channels = 3 if 3 * side3**2 == n_visual else 1
     side = side3 if channels == 3 else int(round(n_visual**0.5))
-    weights["visual"] = weights["visual"].reshape(side, side, channels, 10, 10)
+    weights["visual"] = weights["visual"].reshape(side, side, channels, map_side, map_side)
     weights["visual"] = weights["visual"].transpose(4, 3, 0, 1, 2)
 
     return df, has_sensors, weights
@@ -376,10 +378,11 @@ def create_figure_layout(g, xlims=None, ylims=None):
     axes["label"].set_axis_off()
 
     axes["traces"] = plt.subplot2grid(gridsize, [2, 0], 1, 1, fig=fig, aspect="equal")
-    axes["traces"].set_xlim(-0.5, 9.5)
-    axes["traces"].set_ylim(-0.5, 9.5)
-    axes["traces"].set_xticks(np.arange(10), [])
-    axes["traces"].set_yticks(np.arange(10), [])
+    map_side = int(np.sqrt(g.params.internal_size))
+    axes["traces"].set_xlim(-0.5, map_side - 0.5)
+    axes["traces"].set_ylim(-0.5, map_side - 0.5)
+    axes["traces"].set_xticks(np.arange(map_side), [])
+    axes["traces"].set_yticks(np.arange(map_side), [])
     axes["traces"].grid()
 
     fig.tight_layout(pad=0.1)

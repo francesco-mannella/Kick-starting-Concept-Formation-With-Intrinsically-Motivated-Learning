@@ -19,7 +19,7 @@ def node_matrices(vector, blocks=3, units=25, outputs=5):
     return np.stack([[weights[b * units : (b + 1) * units, o].reshape(side, side) for b in range(blocks)] for o in range(outputs)])
 
 
-def compose(policy, side=10, gap=1, node_gap=3, clip=99.0):
+def compose(policy, side, gap=1, node_gap=3, clip=99.0):
     """Big image of the policy map: node (row, column) at row-major index, row 0 at the bottom as in the policy-map figure."""
     first = node_matrices(policy[:, 0])
     outputs, blocks, m, _ = first.shape
@@ -43,8 +43,9 @@ def compose(policy, side=10, gap=1, node_gap=3, clip=99.0):
 
 def draw(policy, out, title=""):
     # the nodes share most of their weights: show each prototype minus the mean prototype of the map
+    side = int(np.sqrt(policy.shape[1]))
     policy = policy - policy.mean(axis=1, keepdims=True)
-    image, limit, (tile_h, tile_w, node_gap) = compose(policy)
+    image, limit, (tile_h, tile_w, node_gap) = compose(policy, side)
     height, width = image.shape
     fig = plt.figure(figsize=(10.5, 0.62 * 10.5 * height / width / 0.90 + 0.6))
     ax = fig.add_axes([0.07, 0.03, 0.62, 0.90])
@@ -53,15 +54,15 @@ def draw(policy, out, title=""):
     shown = ax.imshow(image, cmap=cmap, vmin=-limit, vmax=limit, interpolation="nearest", aspect="equal")
     ax.set_axis_off()
     step_x, step_y = tile_w + node_gap, tile_h + node_gap
-    for c in range(10):
+    for c in range(side):
         ax.text(c * step_x + tile_w / 2 - 0.5, -2.5, str(c), ha="center", va="bottom", fontsize=9, color="#444444")
-    for r in range(10):
-        ax.text(-2.5, (9 - r) * step_y + tile_h / 2 - 0.5, str(r), ha="right", va="center", fontsize=9, color="#444444")
+    for r in range(side):
+        ax.text(-2.5, (side - 1 - r) * step_y + tile_h / 2 - 0.5, str(r), ha="right", va="center", fontsize=9, color="#444444")
     ax.text(-8.5, height / 2, "map row", rotation=90, ha="center", va="center", fontsize=9, color="#444444")
     ax.text(width / 2, -9.5, "map column", ha="center", va="bottom", fontsize=9, color="#444444")
     cax = fig.add_axes([0.71, 0.55, 0.018, 0.30])
     cbar = fig.colorbar(shown, cax=cax)
-    cbar.set_label("policy weight minus the mean\nof the 100 prototypes", fontsize=9)
+    cbar.set_label(f"policy weight minus the mean\nof the {side * side} prototypes", fontsize=9)
     key = fig.add_axes([0.745, 0.10, 0.235, 0.26])
     key.set_xlim(-1.9, 3.3)
     key.set_ylim(-0.4, 5.9)
@@ -74,7 +75,7 @@ def draw(policy, out, title=""):
     for b, name in enumerate(("touch", "propr.", "eye")):
         key.text(b + 0.2, 5.1, name, ha="left", va="bottom", fontsize=8, rotation=40)
     key.text(1.44, -0.2, "one node: 5 outputs x 3 input blocks,\neach a 5 x 5 matrix (25 hidden units)", ha="center", va="top", fontsize=8, color="#555555")
-    fig.text(0.5, 0.985, title or "Policy weights of the 10 x 10 map", ha="center", va="top", fontsize=11)
+    fig.text(0.5, 0.985, title or f"Policy weights of the {side} x {side} map", ha="center", va="top", fontsize=11)
     fig.savefig(out, dpi=100, facecolor="white")
     plt.close(fig)
 

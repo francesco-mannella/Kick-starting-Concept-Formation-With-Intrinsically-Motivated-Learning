@@ -4,7 +4,6 @@ import io
 import numpy as np
 import pandas as pd
 
-GRID = 10
 DIMS = [f"d{j}" for j in range(1, 6)]
 
 
@@ -17,7 +16,7 @@ def eta2(x, labels):
 
 def node_groups(tr, episodes, n_nodes, min_segments):
     seg = tr.drop_duplicates(["episode_id", "tr_id"])
-    node = (np.round(seg.prototype_x.values) * GRID + np.round(seg.prototype_y.values)).astype(int)
+    node = (np.round(seg.prototype_x.values) * int(np.sqrt(n_nodes)) + np.round(seg.prototype_y.values)).astype(int)
     ctx = episodes.context.values[seg.episode_id.astype(int).values % len(episodes)]
     count = np.zeros((n_nodes, 3))
     for n, c in zip(node, ctx):
@@ -65,12 +64,12 @@ def early_eta2(x, ctx, rot, rng, n_perm):
             for k in obs}
 
 
-def early_rows(tr, episodes, onset, steps):
+def early_rows(tr, episodes, onset, steps, side):
     touch_cols = [f"s{i}" for i in range(40)]
     rows = []
     for ep, g in tr.groupby("episode_id"):
         touched = np.cumsum(g[touch_cols].values.sum(1) > 0) > 0
-        node = int(np.round(g.prototype_x.iloc[0]) * GRID + np.round(g.prototype_y.iloc[0]))
+        node = int(np.round(g.prototype_x.iloc[0]) * side + np.round(g.prototype_y.iloc[0]))
         row = int(ep) % len(episodes)
         for k in steps:
             if onset + k not in g.index:
@@ -159,7 +158,7 @@ def early_measures(main, controller, steps, n_episodes, seed=0, n_perm=50):
 
     frames = []
     for kind, tr in runs.items():
-        rows = early_rows(tr, episodes, onset, steps)
+        rows = early_rows(tr, episodes, onset, steps, int(np.sqrt(len(protos))))
         rows["cond"], rows["eseed"], rows["draw"] = kind, 0, 0
         frames.append(rows)
     early = pd.concat(frames, ignore_index=True)

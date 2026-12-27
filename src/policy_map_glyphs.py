@@ -53,12 +53,13 @@ def draw(glyphs, layers, policy, side, path):
     lo, hi = points.min(0), points.max(0)
     span = (hi - lo).max()
     place = lambda q, c, i: (q - (lo + hi) / 2) / span * 0.95 + [c, i]
-    widths, alphas = np.linspace(1.0, 2.2, len(layers)), np.linspace(0.55, 1.0, len(layers))
-    fig, ax = plt.subplots(figsize=(6, 6))
+    thin = 10 / side
+    widths, alphas = np.linspace(1.0, 2.2, len(layers)) * thin, np.linspace(0.55, 1.0, len(layers))
+    fig, ax = plt.subplots(figsize=(0.6 * side, 0.6 * side))
     for j, node in enumerate(glyphs):
         i, c = divmod(j, side)
         ax.add_patch(Rectangle((c - 0.5, i - 0.5), 1, 1, fc=hue[j], alpha=0.55, lw=0))
-        ax.add_patch(Rectangle((c - 0.5, i - 0.5), 1, 1, fc="none", ec="white", lw=1.2))
+        ax.add_patch(Rectangle((c - 0.5, i - 0.5), 1, 1, fc="none", ec="white", lw=1.2 * thin))
         tile = hue[j] * 0.55 + 0.45
         ghost = "#000000" if 0.299 * tile[0] + 0.587 * tile[1] + 0.114 * tile[2] > 0.6 else "#ffffff"
         for k, step in enumerate(layers):
@@ -68,11 +69,11 @@ def draw(glyphs, layers, policy, side, path):
                 claw = name.startswith("Claw")
                 width = widths[k] * (1.25 if claw else 1)
                 if last:
-                    ax.add_patch(Polygon(place(q, c, i), closed=True, fc="white", ec="white", lw=width + 2.2, joinstyle="round", zorder=2 + 2 * k - 0.5))
+                    ax.add_patch(Polygon(place(q, c, i), closed=True, fc="white", ec="white", lw=width + 2.2 * thin, joinstyle="round", zorder=2 + 2 * k - 0.5))
                 ax.add_patch(Polygon(place(q, c, i), closed=True, fc=colour, ec=colour, lw=width, alpha=alphas[k], joinstyle="round", zorder=2 + 2 * k + claw))
             if last:
                 xy = place(node[step]["joints"], c, i)
-                ax.scatter(xy[:, 0], xy[:, 1], s=7, fc="white", ec="#111111", lw=0.7, zorder=20)
+                ax.scatter(xy[:, 0], xy[:, 1], s=7 * thin**2, fc="white", ec="#111111", lw=0.7 * thin, zorder=20)
     ax.set_xlim(-0.5, side - 0.5)
     ax.set_ylim(-0.5, side - 0.5)
     ax.set_aspect("equal")

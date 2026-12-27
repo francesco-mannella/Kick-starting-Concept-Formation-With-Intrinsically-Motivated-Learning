@@ -239,13 +239,13 @@ def swap_gains(main, controller, k=8, seed=0):
 
 def null_success(main, controller, intact, state, draws=3, seed=0):
     """Success (at least two goal selections) of the controller's own episodes and with the prototypes of its used nodes shuffled among those nodes."""
-    from early_measures import GRID, build_weights, evaluate_matched
+    from early_measures import build_weights, evaluate_matched
 
     xy = intact["goal_xy"].reshape(-1, 2)
     xy = xy[np.isfinite(xy).all(1)]
     protos = controller.stm_a.get_weights().T
     group = np.full(len(protos), -1)
-    group[np.unique((np.round(xy[:, 0]) * GRID + np.round(xy[:, 1])).astype(int))] = 0
+    group[np.unique((np.round(xy[:, 0]) * int(np.sqrt(main.params.internal_size)) + np.round(xy[:, 1])).astype(int))] = 0
     rng, n = np.random.default_rng(seed), len(main.episode_dataset)
     null = []
     for _ in range(draws):
@@ -324,7 +324,7 @@ def record(root, seed, epoch, out, rule="fixed"):
                         event_t=event_t, event_inc=event_inc, replay_event_t=replay_t, replay_event_inc=replay_inc,
                         rule_differs=rule_differs, at_event_inc=at_inc, replay_match=series, intact_match=match.astype(np.float32),
                         ctx=ds.context.values, rot=ds.rotation.values, rot0=ds.rot0.values, stretch=ds.stretch.values,
-                        node=np.round(intact["goal_xy"][:, onset]).astype(int) @ [10, 1],
+                        node=np.round(intact["goal_xy"][:, onset]).astype(int) @ [int(np.sqrt(main.params.internal_size)), 1],
                         **{key: intact[key] for key in ("joints", "touch", "visual", "eye", "visual_xy", "d")})
     return path
 

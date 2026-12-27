@@ -22,7 +22,6 @@ from early_measures import early_eta2, early_rows, eta2, node_groups, node_postu
 from touch_layout import inner_slices  # noqa: E402
 
 _ = Main
-GRID = 10
 
 
 def parse_epochs(spec):
@@ -170,8 +169,9 @@ def static_stats(args, rng):
     out["participation_prototypes"] = float(participation(protos))
     unit = protos / np.linalg.norm(protos, axis=1, keepdims=True)
     cos = unit @ unit.T
-    g = np.arange(GRID * GRID)
-    grid_d = np.hypot((g // GRID)[:, None] - (g // GRID)[None], (g % GRID)[:, None] - (g % GRID)[None])
+    side = int(np.sqrt(len(protos)))
+    g = np.arange(side * side)
+    grid_d = np.hypot((g // side)[:, None] - (g // side)[None], (g % side)[:, None] - (g % side)[None])
     iu = np.triu_indices(len(g), 1)
     out["cos_prototypes_neighbours"] = float(cos[iu][grid_d[iu] == 1].mean())
     out["cos_prototypes_far"] = float(cos[iu][grid_d[iu] > 6].mean())
@@ -331,7 +331,7 @@ def counterfactual(args, rng):
                 table["cond"], table["eseed"], table["draw"] = kind, eseed, draw
                 rows.append(table)
                 if early_steps:
-                    er = early_rows(tr, episodes, onset, early_steps)
+                    er = early_rows(tr, episodes, onset, early_steps, int(np.sqrt(main.params.internal_size)))
                     er["cond"], er["eseed"], er["draw"] = kind, eseed, draw
                     early.append(er)
     table = pd.concat(rows, ignore_index=True)
