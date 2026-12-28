@@ -17,6 +17,8 @@ Q = STUDY / "runs/q"; RESET = AN / f"reset/{os.environ['PART']}"; A = SWEEP / "a
 OPTS = sp.run(["bash", "-c", f"eval \"$(sed -n '/^OPTS=(/,/goal_uniform_fallback/p' {PIPE}/00_sweep.sh)\"; printf '%s\\0' \"${{OPTS[@]}}\""], capture_output=True, text=True, check=True).stdout.split("\0")[:-1]
 assert any("shapes3" in o for o in OPTS) and any("snapshot_every" in o for o in OPTS), OPTS
 ARMS = ("pol", "comp", "polcomp", "sens")
+# peak memory in GB, measured on the paper's seed 100 and in the first hours of this study
+GB = (("ent_", 5.7), ("parasite_|former_|events_", 3), ("aff_|gain_|early_", 2.7), ("reset_check|reset_weights", 1), ("goals_|free_|r5s5_", 2.3), ("", 2))
 jobs = []
 
 
@@ -24,7 +26,8 @@ def st(kind, s, e, root=SWEEP):
     return Path(root) / f"{kind}_{s}/simulations/{kind}_{s}/storage/{e:06d}"
 
 
-def job(name, cmd, need=(), out=(), gb=1.5, **env):
+def job(name, cmd, need=(), out=(), gb=None, **env):
+    gb = gb or next(v for k, v in GB if re.match(k, name))
     jobs.append(dict(name=name, cmd=[str(c) for c in cmd], need=list(need), out=[Path(o) for o in out], gb=gb, env={k: str(v) for k, v in env.items()}, tries=0))
 
 
@@ -65,13 +68,13 @@ def build():
             ev = A / "events_lost"
             job(f"events_{s}", [PY, LIB / "events_run.py"], [f"parasite_{s}", f"former_{s}"],
                 [ev / f"{c}_{s}_{e:06d}.json" for c in ("agent", "parasite", "former_parasite") for e in (0, 250, 500, 750, 1000, 1250, 1499)], SEEDS=s, NPROC=1)
-            job(f"ent_{s}", [PY, LIB / "ent_record.py", "gray", 1], [f"parasite_{s}"], gb=3, SEEDS=s)
+            job(f"ent_{s}", [PY, LIB / "ent_record.py", "gray", 1], [f"parasite_{s}"], SEEDS=s)
     for e in (1499, 500, 250, 100, 50) if not SMOKE else (LAST,):
         for s in SEEDS:
             for g in ("agent", "parasite", "former"):
                 for c in range(4) if not SMOKE else (0,):
                     job(f"goals_{g}_{s}_{e}_{c}", ["bash", PIPE / "45_goals.sh"], [f"{'former' if g == 'former' else 'parasite'}_{s}"],
-                        [AN / f"goals/out/{g}_{s}_{e:06d}_{c}.npz"], gb=2, SEEDS=s, REPLAY_ONLY=1, NPROC=1, NOCAP=1, JOBS=f"{g} {s} {e} {c}")
+                        [AN / f"goals/out/{g}_{s}_{e:06d}_{c}.npz"], SEEDS=s, REPLAY_ONLY=1, NPROC=1, NOCAP=1, JOBS=f"{g} {s} {e} {c}")
     # tables of step 45, one per replication (its random numbers depend on the seed only), joined by goals_join.py
     for e, top, pct in [(e, 10, 95) for e in (1499, 500, 250, 100, 50)] + [(1499, 5, 95), (1499, 20, 95), (1499, 10, 80), (1499, 10, 99)] if not SMOKE else ():
         for s in SEEDS:
@@ -169,7 +172,7 @@ def main():
             time.sleep(5); continue
         free, disk = available(), shutil.disk_usage(STUDY).free / 1e9
         # memory that young jobs will still take
-        free -= sum(max(0, j["gb"] - rss(j["p"].pid)) for j in running)
+        free -= sum(max(0, j["gb"] - rss(j["p"].pid)) for j in running) + sum(max(0, j["gb"] - rss(alive(n))) for n, j in old.items() if alive(n))
         done |= {f.stem for f in Q.glob("*.ok")}
         for j in list(wait):
             if len(running) + len(old) >= slots() or disk < MIN_DISK or free - j["gb"] < MIN_FREE:
