@@ -31,7 +31,10 @@ def on_step(self):
     self._dots = []
     obs = getattr(self.env, "observation", None)
     if obs is None: return
-    rec.append(dict(eye=np.array(obs["EYE_POS"]), fovea=np.array(obs["VISUAL_SENSORS"]), field=np.array(self.env.bground_img), touch=np.array(obs["TOUCH_SENSORS"]), ts=len(rec)))
+    e = self.env
+    # the environment draws the field only at the steps where the eye moves
+    field = e.bground_img if (e.t - 1) % e.action_steps == 0 else e.bground.step([e.bground_height / 2 + e.taskspace_ylim[0], e.bground_width / 2 + e.taskspace_xlim[0]])
+    rec.append(dict(eye=np.array(obs["EYE_POS"]), fovea=np.array(obs["VISUAL_SENSORS"]), field=np.array(field), touch=np.array(obs["TOUCH_SENSORS"]), ts=len(rec)))
     for i in np.where(np.asarray(obs["TOUCH_SENSORS"]) > 0)[0]:
         x, y = self.env.sim.bodies[f"s{i + 1}"].worldCenter
         c = Circle((x, y), 0.55, fc=(1, 0.1, 0.1), ec=(0.5, 0, 0), lw=0.8, zorder=10); self.ax.add_patch(c); self._dots.append(c)

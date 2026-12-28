@@ -25,6 +25,8 @@ Figures 1 and 2 are hand-drawn and not covered. This skill does not edit paper t
 3. When the job ends, stop the watcher by its task id.
 Batches already run under `capped` (systemd memory limit, niced). Do not run steps in parallel on one machine
 without adding up their memory limits.
+Step 45 (Fig 8, Fig S1) also runs on the `GOAL_HOSTS` of `config.sh` (host:processes): `lib/goals_split.py` sends code and checkpoints from
+mind2 and copies the results back, log `runs/goals_split.log`. `GOAL_HOSTS=` keeps it on mind2.
 
 ## Steps, in order
 

@@ -24,7 +24,7 @@ stage(){ # stage SEEDS STAGE
 }
 gain(){ # gain SEEDS
   $PY gain_offline.py --root $ROOT --seeds $1 --every 250 --parallel ${NPROC_GAIN:-8} > $ROOT/gain_$1.out 2>&1; M "$ROLE gain exit $?"
-  $PY gain_offline.py --root $ROOT --seeds $1 --every 50 --early 500 --parallel ${NPROC_GAIN:-8} > $ROOT/early_$1.out 2>&1; M "$ROLE early exit $?"
+  $PY gain_offline.py --root $ROOT --seeds $1 --every 50 --early 500 --parallel ${NPROC_GAIN:-8} --skip-done > $ROOT/early_$1.out 2>&1; M "$ROLE early exit $?"
 }
 wait_m1(){ until ssh $SSHO $PEER_HOST "grep -q '$1' $PEER_LOG" 2>/dev/null; do
   ssh $SSHO $PEER_HOST "grep -q 'm1 .* FAILED' $PEER_LOG" 2>/dev/null && { M "m2 stop: peer failed"; exit 1; }; sleep 120; done; }
