@@ -1,5 +1,7 @@
 """local_queue.py: all training and replays of this machine's seeds (SEEDS), as single-thread jobs that start when their inputs exist.
 Order of the list = priority. A job is done when it exits 0 and its output files exist (marker runs/q/<job>.ok); it is tried 3 times.
+Stopping the queue (its pid only: runs/queue.pid) leaves the running jobs alive (pid in runs/q/<job>.run); a new queue, also of newer code, waits for them.
+With ONLY=<regex> it does part of the jobs; ASSUME=1 then takes the inputs from the other jobs as present.
 Log: runs/queue.log; measured time and memory: runs/queue_jobs.tsv. SLOTS_FILE (runs/slots) changes the number of slots while running."""
 import os, re, shutil, signal, subprocess as sp, sys, time
 from pathlib import Path
@@ -93,6 +95,16 @@ def rss(pgid):
     return total
 
 
+def alive(name):
+    """Pid of a job started by an earlier queue and still running."""
+    try:
+        pid, start = (Q / f"{name}.run").read_text().split()
+        f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return int(pid) if f[19] == start and f[0] != "Z" else 0
+    except (OSError, ValueError):
+        return 0
+
+
 def slots():
     f = STUDY / "runs/slots"
     return int(f.read_text()) if f.exists() else int(os.environ.get("SLOTS", 15))
@@ -113,9 +125,19 @@ def main():
     done = {f.stem for f in Q.glob("*.ok")}
     wait = [j for j in jobs if j["name"] not in done]
     running, failed, note = [], set(), 0
-    log(f"start: {len(jobs)} jobs, {len(wait)} to do, seeds {SEEDS[0]}-{SEEDS[-1]}, slots {slots()}")
-    while wait or running:
+    old = {j["name"]: j for j in wait if alive(j["name"])}
+    wait = [j for j in wait if j["name"] not in old]
+    (STUDY / "runs/queue.pid").write_text(str(os.getpid()))
+    log(f"start: {len(jobs)} jobs, {len(wait)} to do, seeds {SEEDS[0]}-{SEEDS[-1]}, slots {slots()}, still running {len(old)}: {' '.join(old)}")
+    while wait or running or old:
         now = time.time()
+        for n, j in list(old.items()):
+            if not alive(n):
+                del old[n]
+                if j["out"] and all(o.exists() for o in j["out"]):
+                    (Q / f"{n}.ok").touch(); done.add(n); log("finished after the restart", n)
+                else:
+                    wait.insert(0, j)
         for j in list(running):
             j["peak"] = max(j["peak"], rss(j["p"].pid))
             rc = j["p"].poll()
@@ -143,18 +165,20 @@ def main():
         free, disk = available(), shutil.disk_usage(STUDY).free / 1e9
         # memory that young jobs will still take
         free -= sum(max(0, j["gb"] - rss(j["p"].pid)) for j in running)
+        done |= {f.stem for f in Q.glob("*.ok")}
         for j in list(wait):
-            if len(running) >= slots() or disk < MIN_DISK or free - j["gb"] < MIN_FREE:
+            if len(running) + len(old) >= slots() or disk < MIN_DISK or free - j["gb"] < MIN_FREE:
                 break
-            if not all(n in done for n in j["need"] if n in names):
+            if not all(n in done or (n not in names and os.environ.get("ASSUME")) for n in j["need"]):
                 continue
             wait.remove(j)
             out = (Q / f"{j['name']}.out").open("a")
             j.update(t=time.time(), peak=0.0, p=sp.Popen(["nice", "-n", "5", *j["cmd"]], cwd=SRC, env=os.environ | j["env"], stdout=out, stderr=sp.STDOUT, start_new_session=True))
+            (Q / f"{j['name']}.run").write_text(f"{j['p'].pid} " + Path(f"/proc/{j['p'].pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
             running.append(j); free -= j["gb"]
         if now - note > 600:
             note = now
-            log(f"running {len(running)}, waiting {len(wait)}, done {len(done & names)}, failed {len(failed)}, load {os.getloadavg()[0]:.0f}, free {available():.0f} G, disk {disk:.0f} G")
+            log(f"running {len(running) + len(old)}, waiting {len(wait)}, done {len(done & names)}, failed {len(failed)}, load {os.getloadavg()[0]:.0f}, free {available():.0f} G, disk {disk:.0f} G")
         time.sleep(3)
     log("ALL DONE" if not failed else f"ENDED, not done: {' '.join(sorted(failed))}")
     sys.exit(bool(failed))
