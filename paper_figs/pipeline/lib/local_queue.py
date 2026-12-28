@@ -46,7 +46,7 @@ def build():
     for s in SEEDS:
         job(f"demos_{s}", [PY, "-c", f"import policy_demos as p; p.evaluate_all('{SWEEP}', '{A}/demos_work', [{s}], 20, 300, {LAST})"], [f"parasite_{s}"],
             [A / f"demos_work/seed_{s}/parasite_{s}/simulations/parasite_{s}/storage/final_ckpt/eval/trajectory_df.csv"])
-        job(f"aff_{s}", [PY, SRC / "behaviour_affordance.py", "record", "--root", SWEEP, "--seeds", s, "--epoch", LAST, "--out", A / "aff_records", "--parallel", 1], [f"parasite_{s}"], [A / f"aff_records/aff_{s}.npz"])
+        job(f"aff_{s}", [PY, SRC / "behaviour_affordance.py", "record", "--root", SWEEP, "--seeds", f"{s}-{s}", "--epoch", LAST, "--out", A / "aff_records", "--parallel", 1], [f"parasite_{s}"], [A / f"aff_records/aff_{s}.npz"])
         job(f"r5s5_{s}", [PY, "-c", f"import episode_record as er; er.record('{SWEEP}', {s}, {LAST}, 'r5s5', '{A}')"], [f"parasite_{s}"], [A / f"records/r5s5_{s}.npz"])
     for s in SEEDS:
         for stage in ("parasite", "former"):
@@ -108,6 +108,8 @@ def main():
     for r in [SWEEP] + [RESET / a for a in ("ctrl", *ARMS)]:
         r.mkdir(parents=True, exist_ok=True)
         sp.run([PY, "-c", f"import localwandb; localwandb.connect('{r}/runs.db')"], check=True)
+    for d in (AN / "emp/first_goal_agent", AN / "emp/first_goal_par", A / "aff_records", A / "events_lost"):
+        d.mkdir(parents=True, exist_ok=True)
     done = {f.stem for f in Q.glob("*.ok")}
     wait = [j for j in jobs if j["name"] not in done]
     running, failed, note = [], set(), 0
