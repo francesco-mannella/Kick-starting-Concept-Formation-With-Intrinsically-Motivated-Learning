@@ -46,6 +46,7 @@ def main():
     p.add_argument("--root", required=True)
     p.add_argument("--seeds", default="100-109")
     p.add_argument("--every", type=int, default=250, help="Checkpoint spacing; the last checkpoint is always included")
+    p.add_argument("--epochs", type=int, nargs="+", default=None, help="Checkpoints to use instead of --every")
     p.add_argument("--types", type=int, default=8, help="Number of movement types")
     p.add_argument("--per-cell", type=int, default=40, help="Perturbed episodes per size x rotation cell")
     p.add_argument("--parallel", type=int, default=4)
@@ -62,7 +63,7 @@ def main():
             if a.early:
                 jobs += [(a.root, name, e, a.types, a.per_cell, "early_movement") for e in found if e % a.every == 0 and e <= a.early]
             else:
-                jobs += [(a.root, name, e, a.types, a.per_cell) for e in found if e % a.every == 0 or e == found[-1]]
+                jobs += [(a.root, name, e, a.types, a.per_cell) for e in found if (e in a.epochs if a.epochs else e % a.every == 0 or e == found[-1])]
     if a.skip_done:
         key = "eval_early_contact" if a.early else "eval_gain_own"
         done = set(con.execute("SELECT r.name, m.step FROM metrics m JOIN runs r ON r.id = m.run_id WHERE m.key = ?", (key,)))

@@ -34,16 +34,16 @@ without adding up their memory limits.
 | `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S2e, S3 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
 | `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep`, demo choice | always | 1 min |
 | `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records`, demo choice | always | minutes |
-| `25_replays.sh` | nothing itself: the replays of 30, 40 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | about 1.5 h (empowerment of 3 seeds here) |
-| `26_emp_extra.sh` | nothing itself: empowerment chunks of the `EMP_EXTRA_HOSTS` seeds (davide 100-106, 110-116; cnr 107, 117, 118), sent from and copied back to mind2 | `runs/sweep` | missing chunks only | about 8-9 h, from the end of the active runs |
+| `25_replays.sh` | nothing itself: the replays of 30 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | not timed since the free runs moved to step 40 |
 | `30_learning.sh` | Figs 6, S1 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
-| `40_empowerment.sh` | Fig 7 | `analyses/emp/mind2/out2` | missing chunks only | 1-2 min; many hours from empty |
-| `50_entropy.sh` | Fig 8 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
+| `40_empowerment.sh` | Fig 7 | `runs/sweep`, epochs 10-40 from `EARLY_RUNS` | missing free runs only | 1-2 min; longer from empty |
+| `45_goals.sh` | Figs 8, S1 | `runs/sweep` | missing replays and result tables only: after a change of the replays or of `goals_analyse.py` delete `analyses/goals/res` | 1200 replays of about 30 min on 20x20 maps, then about 15 min for each of 9 tables |
+| `50_entropy.sh` | Fig S5 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
 | `60_early.sh` | Fig 9 | sweep tables | always | seconds |
 | `70_reset.sh` | Fig 10 | `analyses/reset/*` | trains only with `TRAIN=` | seconds; hours with training |
 | `80_supp.sh` | Figs S2, S3 | checkpoints, demo choice | always | 3 min |
 | `report_numbers.sh` | values quoted in the text | all of the above | always | 10 s |
-| `DOCS=<checkout> 90_export.sh` | copies figures into the paper | `rebuild/` | always | seconds |
+| `90_export.sh` (on the desktop) | copies figures into the Docs worktree of the same branch name, or `DOCS=<checkout>` | `rebuild/` | always | seconds |
 
 Run 09-80 from `paper_figs/pipeline` on mind2. 70 needs 60; 30 comes before 80. In a new study 70 needs `TRAIN=100-119` the first time. Times are with cached results.
 Figs 4 and 5 come out at twice the pixel size of the files now in the paper.
@@ -61,7 +61,7 @@ The visual map learns only at match events, from the one frame that selected the
 Whole pipeline, one call per machine (log `runs/all.log`, outputs `runs/all_<step>.out`); steps by hand as below.
 
     STUDY=$HOME/tmp/kss/<new> ./all.sh m1      # mind1: 00, reset training of its seeds, 25
-    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 26 in the background, 00, 09-20, reset training, 25, 30-60, 70, 80, numbers
+    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 00, 09-20, reset training, 25, 30, 40, 50, 60, 70, 80, numbers, 45
 
 Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if the settings change.
 
@@ -77,9 +77,9 @@ Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if th
     TRAIN=100-119 ./70_reset.sh
     ./80_supp.sh; ./report_numbers.sh
 
-- `25_replays.sh` is optional: without it 30, 40 and 50 replay everything on mind2 (about 22 h for 20 seeds). It decides by file
-  counts (per seed 21 event files, 24 empowerment chunks, 9 entropy records), logs in `runs/replays.log`, and stops if the two
-  machines run different commits. Processes on each machine: empowerment 12, events 3, entropy records 2 (more were killed).
+- `25_replays.sh` is optional: without it 30 and 50 replay everything on mind2. It decides by file
+  counts (per seed 21 event files, 9 entropy records), logs in `runs/replays.log`, and stops if the two
+  machines run different commits. Processes on each machine: events 3, entropy records 2.
 - `SEEDS_MAIN` (100-109) and `SEEDS_PEER` (110-119) must be contiguous, main first.
 - Both machines need `OMP_NUM_THREADS=1` (set in `config.sh`) and ssh from mind2 to the peer.
 - Smoke test of 00: `STUDY=$HOME/tmp/kss/<new smoke folder> EPOCHS=20 SEEDS_MAIN=100-100 SEEDS_PEER=101-101` on both machines. Steps 09-80 read

@@ -108,6 +108,8 @@ for k, (c, a) in enumerate(zip(_sc, _act)):
     c.set_edgecolor("none")
 animator.touch_text.set_position((dots[:, 0].min(), dots[:, 1].min())); animator.touch_text.set_horizontalalignment('right'); ex, ey = animator.end_text.get_position(); animator.end_text.set_position((ex + 0.1, ey - 0.45))
 
+raw = np.load("weights.npy", allow_pickle=True)[0]
+M = int(round(raw["policy"].shape[1] ** 0.5)); thin = 10 / M
 goal = np.array([trajectory.prototype_y.iat[0], trajectory.prototype_x.iat[0]], float)
 XP = W - 0.6 - PS
 panels = [("Touch path", "touch", "#c44", XP, ROW + TOPH - 0.5 - PS), ("Proprioception path", "proprio", "#44c", XP, ROW + 0.45)]
@@ -115,9 +117,9 @@ for title, key, colour, x, y in panels:
     ax = fig.add_axes([x / W, y / H, PS / W, PS / H])
     if key == "touch": touch_ax = ax
     ax.set_title(title, fontsize=14, pad=6)
-    if key == "proprio": ax.set_xlabel("map nodes (10 x 10)", fontsize=10, labelpad=3)
-    ax.set_xlim(-0.6, 9.6); ax.set_ylim(-0.6, 9.6); ax.set_aspect("equal")
-    ax.set_xticks(np.arange(10), []); ax.set_yticks(np.arange(10), []); ax.tick_params(length=0); ax.grid(color="#ddd", lw=0.8)
+    if key == "proprio": ax.set_xlabel(f"map nodes ({M} x {M})", fontsize=10, labelpad=3)
+    ax.set_xlim(-0.6, M - 0.4); ax.set_ylim(-0.6, M - 0.4); ax.set_aspect("equal")
+    ax.set_xticks(np.arange(M), []); ax.set_yticks(np.arange(M), []); ax.tick_params(length=0); ax.grid(color="#ddd", lw=0.8 * thin)
     ax.scatter(*goal, marker="h", s=520, fc="#cc4", ec="k", lw=0.8, zorder=1, label="goal")
     seq = trajectory[[key + "_y", key + "_x"]].to_numpy(float)
     change = np.r_[True, np.any(np.diff(seq, axis=0) != 0, axis=1)]
@@ -138,23 +140,22 @@ fig.legend([mark(marker="h", ms=16, mfc="#cc4", mec="k"), mark(marker="o", ms=10
 
 from matplotlib.patches import Polygon, Rectangle
 from touch_layout import HAND_INNER, INNER_COLOUR, OUTER_COLOUR, LINK_COLOUR, sensor_links
-raw = np.load("weights.npy", allow_pickle=True)[0]
 for name in ("pmap", "smap", "vmap"):
     ax = axes[name]
     ax.clear()
-    ax.set_xlim(0, 10); ax.set_ylim(0, 10); ax.set_axis_off(); ax.set_aspect("equal")
+    ax.set_xlim(0, M); ax.set_ylim(0, M); ax.set_axis_off(); ax.set_aspect("equal")
 
-prop = raw["proprio"].reshape(-1, 10, 10).transpose(1, 2, 0)
-grips = [[g.generate_gripper(prop[i, j][-2:]) / [1, 2] for i in range(10)] for j in range(10)]
+prop = raw["proprio"].reshape(-1, M, M).transpose(1, 2, 0)
+grips = [[g.generate_gripper(prop[i, j][-2:]) / [1, 2] for i in range(M)] for j in range(M)]
 s = 0.86 / max(np.ptp(q, axis=0).max() for row in grips for q in row)
-for j in range(10):
-    for i in range(10):
+for j in range(M):
+    for i in range(M):
         q = grips[j][i]
         q = s * (q - (q.max(0) + q.min(0)) / 2) + [j + 0.5, i + 0.5]
-        axes["pmap"].plot(*q.T, c="black", lw=1.5, marker="o", ms=2.2, mew=0, solid_capstyle="round", zorder=2)
+        axes["pmap"].plot(*q.T, c="black", lw=1.5 * thin, marker="o", ms=2.2 * thin, mew=0, solid_capstyle="round", zorder=2)
 
 touch = np.clip(raw["ssensory"][:params.somatosensory_size], 0, None)
-touch = touch.reshape(len(touch), 10, 10).transpose(1, 2, 0)
+touch = touch.reshape(len(touch), M, M).transpose(1, 2, 0)
 TMAX = touch.max(); print("Q", np.percentile(touch[touch>0], [50, 90, 99, 99.9]), touch.max(), (touch>0).mean())
 links = sensor_links(params.obj_set)
 def snap(points, polys):
@@ -174,21 +175,21 @@ PW = min(np.linalg.norm(r_[1] - r_[0]) for r_ in links) if False else min(min(np
 from matplotlib.patches import Circle
 mid, s = (everything.max(0) + everything.min(0)) / 2, 0.94 / np.ptp(everything, axis=0).max()
 colours = np.where(HAND_INNER, INNER_COLOUR, OUTER_COLOUR)
-for j in range(10):
-    for i in range(10):
+for j in range(M):
+    for i in range(M):
         shift = np.array([i + 0.5, j + 0.5])
         for rect in links:
-            axes["smap"].add_patch(Polygon(s * (rect - mid) + shift, closed=True, fc=LINK_COLOUR, ec="#8d99a6", lw=0.4, alpha=0.55, zorder=4))
+            axes["smap"].add_patch(Polygon(s * (rect - mid) + shift, closed=True, fc=LINK_COLOUR, ec="#8d99a6", lw=0.4 * thin, alpha=0.55, zorder=4))
         xy = s * (pts - mid) + shift
-        axes["smap"].scatter(*xy.T, s=1.2, c="#5f6b6d", lw=0, zorder=2)
+        axes["smap"].scatter(*xy.T, s=1.2 * thin ** 2, c="#5f6b6d", lw=0, zorder=2)
         [axes["smap"].add_patch(Circle(xy_k, s * PW * np.sqrt(min(touch[j, i][k] / TMAX, 1)), fc=colours[k], ec="none", alpha=0.9, zorder=3)) for k, xy_k in enumerate(xy)]
 
 channels = 1 if params.visual_binary or params.visual_gray else 3
 side = int(np.sqrt(params.visual_size // channels))
-vis = raw["visual"].reshape(side, side, channels, 10, 10).transpose(3, 0, 4, 1, 2)[::-1]
-vis = np.clip(vis.reshape(side * 10, side * 10, channels), 0, 1)
+vis = raw["visual"].reshape(side, side, channels, M, M).transpose(3, 0, 4, 1, 2)[::-1]
+vis = np.clip(vis.reshape(side * M, side * M, channels), 0, 1)
 assert channels == 1
-axes["vmap"].imshow(vis[..., 0] if params.visual_gray else 1 - vis[..., 0], cmap="gray", vmin=0, vmax=1, extent=(0, 10, 0, 10), interpolation="none")
+axes["vmap"].imshow(vis[..., 0] if params.visual_gray else 1 - vis[..., 0], cmap="gray", vmin=0, vmax=1, extent=(0, M, 0, M), interpolation="none")
 
 last = trajectory.iloc[-1]
 marks = [(int(last.prototype_x), int(last.prototype_y), "yellow", -0.14, 2.6),
@@ -196,11 +197,11 @@ marks = [(int(last.prototype_x), int(last.prototype_y), "yellow", -0.14, 2.6),
          (int(last.proprio_x), int(last.proprio_y), "blue", -0.07, 2.6)]
 for name in ("pmap", "smap", "vmap"):
     ax = axes[name]
-    for v in range(11):
-        ax.plot([v, v], [0, 10], c="#c4c4c4", lw=0.5, zorder=0.5 if name != "vmap" else 1.5, clip_on=False)
-        ax.plot([0, 10], [v, v], c="#c4c4c4", lw=0.5, zorder=0.5 if name != "vmap" else 1.5, clip_on=False)
+    for v in range(M + 1):
+        ax.plot([v, v], [0, M], c="#c4c4c4", lw=0.5 * thin, zorder=0.5 if name != "vmap" else 1.5, clip_on=False)
+        ax.plot([0, M], [v, v], c="#c4c4c4", lw=0.5 * thin, zorder=0.5 if name != "vmap" else 1.5, clip_on=False)
     for px, py, colour, inset, lw in marks:
-        for ec, width in (("black", lw + 1.2), (colour, lw)):
+        for ec, width in (("black", (lw + 1.2) * max(thin, 0.6)), (colour, lw * max(thin, 0.6))):
             ax.add_patch(Rectangle((py + inset, px + inset), 1 - 2 * inset, 1 - 2 * inset, fill=False, ec=ec, lw=width, zorder=10, clip_on=False))
 fig.text((COLS[0] - 0.16) / W, (0.04 + BOX / 2) / H, "Representation grids", rotation=90, va="center", ha="center", fontsize=13)
 print("marks", marks)

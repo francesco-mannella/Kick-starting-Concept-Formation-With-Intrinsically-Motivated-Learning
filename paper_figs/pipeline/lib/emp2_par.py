@@ -17,7 +17,8 @@ def choose(self, v_pt, v_rt, ss_rt, p_rt, goal_activation, t):
     nodes = FORCE["nodes"][FORCE["pos"]: FORCE["pos"] + len(v_rt)]
     FORCE["pos"] += len(v_rt)
     assert len(nodes) == len(v_rt)
-    pts = np.stack([nodes // 10, nodes % 10], 1).astype(np.float32)
+    side = int(round(self.params.internal_size ** 0.5))
+    pts = np.stack([nodes // side, nodes % side], 1).astype(np.float32)
     self.stm_a.get_point_and_representation = lambda out, sigma=None: (pts, self.stm_a.getRepresentation(pts, sigma))
     try:
         return _choose(self, v_pt, v_rt, ss_rt, p_rt, goal_activation, t)
@@ -45,6 +46,7 @@ class Agent:
         self.ds = full.iloc[self.idx].reset_index(drop=True)
         main.episode_dataset = self.ds
         self.main, self.n = main, len(self.ds)
+        self.side = int(round(main.params.internal_size ** 0.5))
         c = main.controller_par
         ref = np.load(self.st / 'weights-parasite.npy', allow_pickle=True)[0]
         assert np.allclose(c.stm_a.get_weights(), ref['policy']), 'not the parasite policy map'
@@ -71,7 +73,7 @@ class Agent:
                 cur = cur + 1 if b else 0
                 best = max(best, cur)
             grasp.append(best >= 5)
-            node0.append(int(np.round(g.prototype_x.values[0]) * 10 + np.round(g.prototype_y.values[0])))
+            node0.append(int(np.round(g.prototype_x.values[0]) * self.side + np.round(g.prototype_y.values[0])))
         touched, tip, grasp = np.nan_to_num(ft["touched"]), np.nan_to_num(ft["tip"]), np.array(grasp)
         e = np.where(grasp, 3, np.where(tip == 1, 2, np.where(touched == 1, 1, 0)))
         post = tr.groupby("episode_id")[D].last().values
@@ -86,11 +88,11 @@ if __name__ == "__main__":
     e_chk, p_chk, _ = a.run(node0)
     print("free+check", round(time.time() - t0), "s; same effect", float((e_chk == e_free).mean()), "posture diff", float(np.abs(p_chk - p_free).max()), flush=True)
     E, P = [], []
-    for nd in range(100):
+    for nd in range(a.side ** 2):
         e, p, _ = a.run(np.full(a.n, nd))
         E.append(e); P.append(p)
         if nd % 10 == 9:
-            print("forced", nd + 1, "/ 100", round(time.time() - t0), "s", flush=True)
+            print("forced", nd + 1, f"/ {a.side ** 2}", round(time.time() - t0), "s", flush=True)
     out.mkdir(parents=True, exist_ok=True)
     tmp = out / f"tmp_{seed}_{epoch:06d}_{chunk}.npz"
     np.savez_compressed(tmp, idx=a.idx, e_free=e_free, p_free=p_free, node0=node0, E=np.array(E, dtype=np.int8), P=np.array(P, dtype=np.float32), ctx=a.ds.context.values, rot0=a.ds.rot0.values, stime=stime)

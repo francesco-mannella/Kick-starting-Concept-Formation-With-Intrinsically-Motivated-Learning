@@ -25,6 +25,7 @@ def one(seed):
     rng = np.random.default_rng(seed)
     d = json.load(open(f"seq_{seed}.json"))
     C, G, obj = np.array(d["C"]), np.array(d["G"]), np.array(d["obj"])
+    side = int(round(len(G) ** 0.5))
     seqs, rep_d, new_d = [], [], []
     for s, dur in zip(d["seqs"], d["dur"]):
         seqs.append([n for i, n in enumerate(s) if i == 0 or n != s[i - 1]])
@@ -71,13 +72,13 @@ def one(seed):
             M[r, 1] = draw(obj[i], 1, M[r, 0], N[r, 1])
             M[r, 2] = draw(obj[i], 2, M[r, 1], N[r, 2])
         later.append(M)
-    for name, lab in (("node", np.arange(100)), ("C", C), ("G", G)):
+    for name, lab in (("node", np.arange(len(G))), ("C", C), ("G", G)):
         obs = pd.Series([pattern(r) for r in lab[N]]).value_counts()
         null = pd.concat([pd.Series([pattern(r) for r in lab[M]]).value_counts() for M in later], axis=1).fillna(0).mean(axis=1)
         for p in ("AAA", "AAB", "ABA", "ABB", "ABC"):
             out[f"pat_{name}_{p}"] = float(obs.get(p, 0) / len(N))
             out[f"pat_{name}_{p}_null"] = float(null.get(p, 0) / len(N))
-    X = np.stack([N[:, 1] // 10, N[:, 1] % 10, N[:, 2] // 10, N[:, 2] % 10], 1).astype(float)
+    X = np.stack([N[:, 1] // side, N[:, 1] % side, N[:, 2] // side, N[:, 2] % side], 1).astype(float)
     cl = KMeans(9, n_init=20, random_state=0).fit_predict(X)
     for name, lab in (("C1", C[N[:, 0]]), ("G1", G[N[:, 0]]), ("obj", obj[has3])):
         out[f"nmi_{name}"] = float(nmi(lab, cl))

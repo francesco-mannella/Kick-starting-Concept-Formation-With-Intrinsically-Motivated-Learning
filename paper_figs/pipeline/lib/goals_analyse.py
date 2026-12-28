@@ -4,9 +4,9 @@ from pathlib import Path
 import numpy as np, pandas as pd
 from scipy.stats import wilcoxon
 
-from config import AN, SEEDS
+from config import AN, SEEDS, map_side
 
-S = AN / "goals"; EPOCH = int(sys.argv[1]); TOP = int(os.environ.get("TOP", 10)); PCT = float(os.environ.get("PCT", 95)); NPERM = 50
+S = AN / "goals"; N = map_side() ** 2; EPOCH = int(sys.argv[1]); TOP = int(os.environ.get("TOP", N // 10)); PCT = float(os.environ.get("PCT", 95)); NPERM = 50
 
 
 def load(g, s):
@@ -18,7 +18,7 @@ def load(g, s):
 
 def flexible(P, used):
     """Fraction of copies with at least one flexible pair among all goals and among used goals, and fraction of used pairs that are flexible."""
-    iu = np.triu_indices(100, 1); X = P[:, iu[0], iu[1]]; U = used[:, iu[0]] & used[:, iu[1]]
+    iu = np.triu_indices(N, 1); X = P[:, iu[0], iu[1]]; U = used[:, iu[0]] & used[:, iu[1]]
     has = U.any(1)
     return X.any(1).mean(), X.mean(), (X & U).any(1).mean(), ((X & U).sum(1)[has] / U.sum(1)[has]).mean()
 
@@ -28,15 +28,15 @@ def job(a):
     J, E, T, R, free, obj_full, idx = load(g, s)
     obj, n = obj_full[idx], len(idx)
     X = (J - J.mean((0, 1, 2))) / np.maximum(J.std((0, 1, 2)), 1e-6)
-    X = X.reshape(100, n, -1) / np.sqrt(X.shape[2] * X.shape[3])
-    spread = np.zeros((100, 9))
+    X = X.reshape(N, n, -1) / np.sqrt(X.shape[2] * X.shape[3])
+    spread = np.zeros((N, 9))
     for o in range(9):
         Y = X[:, obj == o]; d = np.sqrt(((Y[:, :, None] - Y[:, None]) ** 2).sum(-1)); i = np.triu_indices(Y.shape[1], 1)
         spread[:, o] = np.percentile(d[:, i[0], i[1]], PCT, axis=1)
-    use = np.stack([np.bincount(free[obj_full == o], minlength=100) for o in range(9)]) / 40
+    use = np.stack([np.bincount(free[obj_full == o], minlength=N) for o in range(9)]) / 40
     used = use[obj] > 0
     ever = np.broadcast_to(use.sum(0) > 0, used.shape)
-    diag = np.arange(100)
+    diag = np.arange(N)
     ok = T[diag, :, diag].T; spec = ok & (R[diag, :, diag].T < TOP)      # copy x goal
     D = np.stack([np.sqrt(np.maximum(((X[:, None, j] - X[None, :, j]) ** 2).sum(-1), 0)) for j in range(n)])
     lim = np.maximum(spread.T[obj][:, :, None], spread.T[obj][:, None]); mov = D > lim; eff = E.T[:, :, None] != E.T[:, None]
@@ -50,20 +50,20 @@ def job(a):
         return q
     strict = []
     for it in range(2 * NPERM):
-        q = np.stack([rng.permutation(100) for _ in range(n)]) if it < NPERM else within()  # goal g receives the outcome of run q[j, g]
+        q = np.stack([rng.permutation(N) for _ in range(n)]) if it < NPERM else within()  # goal g receives the outcome of run q[j, g]
         sp = T[q, J_, diag[None]] & (R[q, J_, diag[None]] < TOP)
         # movement threshold follows the run that produced the movement
         lq = np.take_along_axis(spread.T[obj], q, 1); mq = D[J_[:, :, None], q[:, :, None], q[:, None]] > np.maximum(lq[:, :, None], lq[:, None])
         eq = np.take_along_axis(E.T, q, 1); (null if it < NPERM else strict).append(flexible(pair(sp) & mq & (eq[:, :, None] != eq[:, None]), used))
-    off = ~np.eye(100, dtype=bool)
-    Tn = np.stack([T[off[:, k], :, k].mean(0) for k in range(100)], 1); Rn = np.stack([(T & (R < TOP))[off[:, k], :, k].mean(0) for k in range(100)], 1)
-    w = use[obj]; other = used & ~np.eye(100, dtype=bool)[free[idx]]
+    off = ~np.eye(N, dtype=bool)
+    Tn = np.stack([T[off[:, k], :, k].mean(0) for k in range(N)], 1); Rn = np.stack([(T & (R < TOP))[off[:, k], :, k].mean(0) for k in range(N)], 1)
+    w = use[obj]; other = used & ~np.eye(N, dtype=bool)[free[idx]]
     m = lambda v, k: float(v[k].mean()) if k.any() else np.nan
-    own = np.eye(100, dtype=bool)[free[idx]]
+    own = np.eye(N, dtype=bool)[free[idx]]
     r = dict(group=g, seed=s, free_goals=int((use.sum(0) > 0).sum()), goals_per_object=(use > 0).sum(1).mean())
-    alt = np.array([[np.delete(np.where(used[j])[0], np.searchsorted(np.where(used[j])[0], g)) if used[j, g] else np.zeros(0, int) for g in range(100)] for j in range(n)], dtype=object)
-    Tu = np.array([[T[alt[j, g], j, g].mean() if len(alt[j, g]) else np.nan for g in range(100)] for j in range(n)])
-    Ru = np.array([[(T & (R < TOP))[alt[j, g], j, g].mean() if len(alt[j, g]) else np.nan for g in range(100)] for j in range(n)])
+    alt = np.array([[np.delete(np.where(used[j])[0], np.searchsorted(np.where(used[j])[0], g)) if used[j, g] else np.zeros(0, int) for g in range(N)] for j in range(n)], dtype=object)
+    Tu = np.array([[T[alt[j, g], j, g].mean() if len(alt[j, g]) else np.nan for g in range(N)] for j in range(n)])
+    Ru = np.array([[(T & (R < TOP))[alt[j, g], j, g].mean() if len(alt[j, g]) else np.nan for g in range(N)] for j in range(n)])
     for nm, k in dict(own=own, other_used=other).items():
         k = k & np.isfinite(Tu); r.update({f"success1_{nm}": m(Tu, k), f"specific1_{nm}": m(Ru, k), f"success_m_{nm}": m(ok, k), f"specific_m_{nm}": m(spec, k)})
     for nm, k in dict(own=own, other_used=other, unused_here=ever & ~used, never_used=~ever, all=np.ones_like(used)).items():

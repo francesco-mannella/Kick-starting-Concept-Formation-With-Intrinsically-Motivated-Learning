@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, upto
 from config import STUDY, SWEEP, AN, OUT
 import contextlib, io, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -32,7 +32,7 @@ def job(sweep, seed, epoch, per_cell):
         intact = ba.run(main, c.rng.get_state(), controller=c)
     match, touch_match = ba.goal_match(main, intact, intact, c)
     own_t = ba.first_event(match, touch_match, onset, main.params.touch_incr_th, main.params.match_incr_th, inv=ba.match_inv(main, c))[0]
-    node = np.round(intact["goal_xy"][:, onset]).astype(int) @ [10, 1]
+    node = np.round(intact["goal_xy"][:, onset]).astype(int) @ [int(round(main.params.internal_size ** 0.5)), 1]
     w = np.load(st / "weights.npy", allow_pickle=True)[0]
     ds = main.episode_dataset
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ def job(sweep, seed, epoch, per_cell):
 if __name__ == "__main__":
     sweep = sys.argv[1]
     assert sweep == 'gray'
-    jobs = [(sweep, s, e, 40) for s in SEEDS for e in (250, 500, 1000, 1499)]
+    jobs = [(sweep, s, e, 40) for s in SEEDS for e in upto(250, 500, 1000)]
     jobs += [(sweep, s, e, 120) for s in SEEDS for e in (50, 100, 150, 200, 250)]
     with ProcessPoolExecutor(int(sys.argv[2]), max_tasks_per_child=1) as pool:
         for name in pool.map(job, *zip(*jobs)):

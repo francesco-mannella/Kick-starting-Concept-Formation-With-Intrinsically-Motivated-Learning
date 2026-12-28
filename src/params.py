@@ -136,6 +136,7 @@ class Parameters(ParameterManager):
         demo_episodes_max_single_goal=5,
         demo_episodes_max_trials=100,
         epochs_to_test=50,
+        snapshot_every=0,
         load_weights=False,
         shuffle_weights=False,
         action_steps=5,
@@ -287,6 +288,8 @@ class Parameters(ParameterManager):
         self.policy_readout_sigma = policy_readout_sigma
         self.tests = tests
         self.epochs_to_test = epochs_to_test
+        # agent+yoked runs: also save weights and main.dump every this many epochs, without evaluating (0: off)
+        self.snapshot_every = snapshot_every
         self.load_weights = load_weights
         self.shuffle_weights = shuffle_weights
         self.action_steps = action_steps

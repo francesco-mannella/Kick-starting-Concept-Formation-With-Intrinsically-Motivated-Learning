@@ -4,18 +4,16 @@ from pathlib import Path
 import numpy as np, pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from config import SWEEP, AN, OUT, SEEDS
+from config import SWEEP, AN, OUT, SEEDS, upto
 from ent_stats import H
 
-EARLY = Path(os.environ["EARLY_RUNS"]); EPOCHS = (10, 20, 30, 40, 50, 100, 250, 500, 1000, 1499)
+EARLY = Path(os.environ["EARLY_RUNS"]); EPOCHS = upto(10, 20, 30, 40, 50, 100, 250, 500, 1000)
 mi = lambda x, *c: H(x) + H(*c) - H(x, *c)
 
 
 def agent(s, e):
-    if e < 50:
-        f = np.load(AN / f"emp/free_agent/free_{s}_{e:06d}.npz"); return f["node0"], f["e_free"].astype(int), f["p_free"].astype(float)
-    zs = [np.load(f) for f in sorted((AN / "emp/mind2/out2").glob(f"emp2_{s}_{e:06d}_*.npz"))]; q = np.argsort(np.concatenate([z["idx"] for z in zs])); c = lambda k: np.concatenate([z[k] for z in zs])[q]
-    return c("node0"), c("e_free").astype(int), c("p_free").astype(float)
+    f = np.load(AN / f"emp/free_agent/free_{s}_{e:06d}.npz")
+    return f["node0"], f["e_free"].astype(int), f["p_free"].astype(float)
 
 
 def par(s, e):

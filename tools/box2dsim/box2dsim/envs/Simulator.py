@@ -17,27 +17,20 @@ class ContactListener(b2ContactListener):
         b2ContactListener.__init__(self)
         self.contact_db = {}
         self.bodies = bodies
+        self.names = {body: name for name, body in bodies.items()}
 
         for h in bodies.keys():
             for k in bodies.keys():
                 self.contact_db[(h, k)] = 0
 
     def BeginContact(self, contact):
-        for name, body in self.bodies.items():
-            if body == contact.fixtureA.body:
-                bodyA = name
-            elif body == contact.fixtureB.body:
-                bodyB = name
-
+        bodyA = self.names[contact.fixtureA.body]
+        bodyB = self.names[contact.fixtureB.body]
         self.contact_db[(bodyA, bodyB)] = len(contact.manifold.points)
 
     def EndContact(self, contact):
-        for name, body in self.bodies.items():
-            if body == contact.fixtureA.body:
-                bodyA = name
-            elif body == contact.fixtureB.body:
-                bodyB = name
-
+        bodyA = self.names[contact.fixtureA.body]
+        bodyB = self.names[contact.fixtureB.body]
         self.contact_db[(bodyA, bodyB)] = 0
 
     def PreSolve(self, contact, oldManifold):

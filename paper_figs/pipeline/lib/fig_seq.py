@@ -23,6 +23,7 @@ assert len(df) == len(SEEDS) and d["stored"] == d["rerun"]
 df.merge(mg, on="seed", suffixes=("_all", "")).to_csv(OUT + "fig_goal_sequences.csv", index=False)
 OBS, NUL = "#123f7a", "#c9c8c4"
 G = np.array(d["G"])
+side = int(round(len(G) ** 0.5)); thin = 10 / side
 order = np.argsort(-np.bincount(G, minlength=6), kind="stable")
 rank = np.empty(6, int)
 rank[order] = np.arange(6)
@@ -70,7 +71,7 @@ paired(ax[3], ["nmi_C1", "nmi_G1", "nmi_obj"], [r"I($K_{23}$; $C_1$)", r"I($K_{2
 titles = ["a  Goals per episode", "b  Consecutive goals, all", "c  Information, distinct goals", "d  Information between goal 1 and goals 2, 3"]
 for a, t in zip(ax, titles):
     a.set_title(t, loc="left", fontsize=12)
-    a.set_ylim(0, a.get_ylim()[1] * 1.12)
+    a.set_ylim(0, a.get_ylim()[1] * 1.25)
     a.legend(frameon=False, fontsize=8.5)
 
 seqs, cl = np.array(clusters["seqs"]), np.array(clusters["cl"])
@@ -78,14 +79,14 @@ big = np.argsort(-np.bincount(cl), kind="stable")[:6]
 rng = np.random.default_rng(0)
 for i, c in enumerate(big):
     a = fig.add_subplot(gs[2, i])
-    for n in range(100):
-        a.add_patch(Rectangle((n % 10, n // 10), 1, 1, fc=greys[rank[G[n]]], ec="white", lw=0.3))
+    for n in range(len(G)):
+        a.add_patch(Rectangle((n % side, n // side), 1, 1, fc=greys[rank[G[n]]], ec="white", lw=0.3 * thin))
     for s in seqs[cl == c]:
-        xy = np.stack([s % 10, s // 10], 1) + 0.5 + rng.uniform(-0.22, 0.22, (3, 2))
+        xy = np.stack([s % side, s // side], 1) + 0.5 + rng.uniform(-0.22, 0.22, (3, 2))
         a.plot(*xy.T, color=OBS, lw=0.6, alpha=0.3)
         a.scatter(*xy[0], s=9, fc="white", ec="#35803a", lw=0.7, zorder=3)
         a.scatter(*xy[2], s=14, marker="*", color="#c0392b", lw=0, zorder=4)
-    a.set(xlim=(0, 10), ylim=(0, 10), aspect="equal", xticks=[], yticks=[])
+    a.set(xlim=(0, side), ylim=(0, side), aspect="equal", xticks=[], yticks=[])
     a.set_title(("e  " if i == 0 else "") + f"{(cl == c).sum()} episodes", loc="left", fontsize=10)
 fig.tight_layout()
 fig.savefig(OUT + "fig_goal_sequences.png", dpi=200)
@@ -101,7 +102,7 @@ K = len(segs)
 fig, axes = plt.subplots(3, K, figsize=(3 * K, 8.2), gridspec_kw={"height_ratios": [1.15, 1, 1]}, squeeze=False)
 START = "#1e9bf0"
 arm = ["Base", "Arm1", "Arm2", "Arm3", "Claw11", "Claw12", "Claw21", "Claw22"]
-pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["movable", "still"] for p in st.get(n, [])])
+pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["still", "movable", "controllable"] for p in st.get(n, [])])
 lo, hi = pts.min(0) - 0.5, pts.max(0) + 0.5
 half = (hi - lo).max() / 2
 mid = (lo + hi) / 2
@@ -118,19 +119,19 @@ for k, s in enumerate(segs):
         for name in arm:
             for p in st[name]:
                 a.add_patch(Polygon(p, closed=True, fc="#111" if last else "none", ec=colour, lw=2 if first else 1 if last else 0.6, alpha=alpha, zorder=z))
-        for p in st.get("movable", st.get("still")):
+        for p in next(st[n] for n in ("still", "movable", "controllable") if n in st):
             a.add_patch(Polygon(p, closed=True, fc="#e8b04a" if last else "none", ec=START if first else "#9a6a10", lw=1 if first or last else 0.4, alpha=1 if last else 0.7 if first else 0.2))
     a.set(xlim=(mid[0] - half, mid[0] + half), ylim=(mid[1] - half, mid[1] + half), aspect="equal", xticks=[], yticks=[])
     if k == 0:
         a.legend(handles=[Polygon([[0, 0]], fc="none", ec=START, lw=2, label="start"), Polygon([[0, 0]], fc="#111", ec="#111", label="end")], loc="upper left", frameon=False, fontsize=9)
     a.set_title(f"goal {k + 1}:  t = {s['t0']} to {s['t1']}\ntouch on {s['touch_steps']} steps", fontsize=10)
     a = axes[1, k]
-    for m in range(100):
-        a.add_patch(Rectangle((m % 10, m // 10), 1, 1, fc=greys[rank[G[m]]], ec="white", lw=0.5))
+    for m in range(len(G)):
+        a.add_patch(Rectangle((m % side, m // side), 1, 1, fc=greys[rank[G[m]]], ec="white", lw=0.5 * thin))
     for j in range(k + 1):
         m = segs[j]["node"]
-        a.add_patch(Rectangle((m % 10, m // 10), 1, 1, fc="none", ec="#c0392b" if j == k else "#123f7a", lw=2.5 if j == k else 1.2))
-    a.set(xlim=(0, 10), ylim=(0, 10), aspect="equal", xticks=[], yticks=[])
+        a.add_patch(Rectangle((m % side, m // side), 1, 1, fc="none", ec="#c0392b" if j == k else "#123f7a", lw=2.5 * max(thin, 0.7) if j == k else 1.2))
+    a.set(xlim=(0, side), ylim=(0, side), aspect="equal", xticks=[], yticks=[])
     a.set_title(f"goal node, region G{rank[s['G']] + 1}", fontsize=10)
     a = axes[2, k]
     a.imshow(np.clip(np.array(s["visual"]).reshape(24, 24)[::-1], 0, 1), cmap="gray", vmin=0, vmax=1, interpolation="none")

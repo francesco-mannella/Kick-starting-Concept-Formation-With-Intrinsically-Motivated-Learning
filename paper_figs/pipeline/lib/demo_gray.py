@@ -1,6 +1,6 @@
 import os
 DS = int(os.environ["DEMO_SEED"])
-from config import STUDY, SWEEP, AN, OUT
+from config import STUDY, SWEEP, AN, OUT, LAST
 import itertools
 import json
 from pathlib import Path
@@ -13,6 +13,7 @@ import emp2
 __main__.Main = Main
 s = json.load(open(f"seq_{DS}.json"))
 seqs = s["seqs"]
+side = int(round(len(s["G"]) ** 0.5))
 
 
 def most_different_postures():
@@ -25,12 +26,12 @@ def most_different_postures():
     eps = [i for i, c in zip(has3, cl) if c == first]
     dist = {}
     for r in sorted({i % 20 for i in eps}):
-        tr = emp2.Agent(SWEEP, DS, 1499, r, 20, 200).run(raw=True)
+        tr = emp2.Agent(SWEEP, DS, LAST, r, 20, 200).run(raw=True)
         for j, (_, e) in enumerate(tr.groupby("episode_id", sort=True)):
             i = j * 20 + r
             if i in eps:
                 g = e.groupby("goal_id", sort=True)[emp2.D + ["prototype_x", "prototype_y"]].last().values
-                assert (np.round(g[:, 5:]).astype(int) @ [10, 1]).tolist() == seqs[i]
+                assert (np.round(g[:, 5:]).astype(int) @ [side, 1]).tolist() == seqs[i]
                 dist[i] = min(np.linalg.norm(a - b) for a, b in itertools.combinations(g[ends[i], :5], 2))
     best = max(sorted(dist), key=dist.get)
     print("Fig S4: episode", best, "of", len(dist), "in the cluster, smallest distance", round(float(dist[best]), 2), "rad", {i: round(float(v), 2) for i, v in dist.items()})
@@ -58,7 +59,7 @@ def recorded(self, action):
 
 SMEnv.step = recorded
 root = SWEEP
-a = emp2.Agent(root, DS, 1499, ep % 20, 20, 200)
+a = emp2.Agent(root, DS, LAST, ep % 20, 20, 200)
 j = ep // 20
 assert a.idx[j] == ep and a.n == 18
 tr = a.run(raw=True)
@@ -66,9 +67,9 @@ tr = tr[tr.episode_id == sorted(tr.episode_id.unique())[j]].reset_index(drop=Tru
 assert len(rec) == 18
 rec = list(rec.values())[j]
 gg = tr.groupby("goal_id", sort=True)
-nodes = [int(round(g.prototype_x.iat[0]) * 10 + round(g.prototype_y.iat[0])) for _, g in gg]
+nodes = [int(round(g.prototype_x.iat[0]) * side + round(g.prototype_y.iat[0])) for _, g in gg]
 off = len(rec) - len(tr)
-w = np.load(root / f"parasite_{DS}/simulations/parasite_{DS}/storage/001499/weights.npy", allow_pickle=True)[0]
+w = np.load(root / f"parasite_{DS}/simulations/parasite_{DS}/storage/{LAST:06d}/weights.npy", allow_pickle=True)[0]
 segs = []
 run = np.r_[0, np.cumsum(np.diff(nodes) != 0)]
 for k in range(run[-1] + 1):

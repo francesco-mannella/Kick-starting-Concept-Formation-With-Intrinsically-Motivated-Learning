@@ -1,11 +1,12 @@
-from config import STUDY, SWEEP, AN, OUT
+from config import STUDY, SWEEP, AN, OUT, map_side
 from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
 import pandas as pd
 
 R = SWEEP
-grid = np.stack(np.meshgrid(np.arange(10), np.arange(10))).reshape(2, -1).T.astype(float)
+side = map_side()
+grid = np.stack(np.meshgrid(np.arange(side), np.arange(side))).reshape(2, -1).T.astype(float)
 G = np.exp(-0.5 * ((grid[:, None] - grid[None]) ** 2).sum(-1) / 2.0 ** 2)
 W = G / G.sum(-1, keepdims=True)
 

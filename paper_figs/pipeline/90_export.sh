@@ -1,8 +1,9 @@
 #!/bin/bash
-# copy the rebuilt figures into a checkout of the paper: DOCS=<path> 90_export.sh
+# copy the rebuilt figures into the paper worktree with the same branch name as this checkout; another one: DOCS=<path> 90_export.sh
 source "$(dirname "$0")/config.sh"
 set -e
-: "${DOCS:?set DOCS to the paper checkout}"
+DOCS=${DOCS:-$HOME/Dropbox/Projects/current/Kick-starting-Docs/.claude/worktrees/$(git -C "$CODE" branch --show-current)}
+[ -f "$DOCS/main.tex" ] || { echo "no paper checkout in $DOCS"; exit 1; }
 put(){ cp "$OUT/$1" "$DOCS/$2"; echo "$2"; }
 put fig3/final/fig3_v2.pdf plots/fig3_demo_episode.pdf
 put fig3/final/fig3_v2.png plots/fig3_demo_episode.png

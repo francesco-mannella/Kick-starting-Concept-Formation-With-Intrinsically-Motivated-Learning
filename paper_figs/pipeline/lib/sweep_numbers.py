@@ -2,6 +2,7 @@ import sqlite3, sys
 from pathlib import Path
 import numpy as np, pandas as pd
 from scipy.stats import wilcoxon
+from config import LAST
 
 def load(root):
     c = sqlite3.connect(f"file:{root}/runs.db?mode=ro", uri=True)
@@ -32,9 +33,9 @@ for cond in ("parasite", "former"):
 keys = sorted(d.key.unique())
 series = {"agent": ("parasite", ""), "parasite": ("parasite", "_par"), "former": ("former", "")}
 for name, (cond, suf) in series.items():
-    for key, ep in (("eval_episode_success_rate", [50, 200, 1499]), ("mean_cum_match", [150, 200, 500, 1499]),
-                    ("eval_success_above_null", [250, 1499]), ("eval_gain_lost", [250, 1499]), ("eval_gain_same", [1499]),
-                    ("eval_gain_other", [1499]), ("eval_gain_events", [1499]), ("eval_success_own", [1499])):
+    for key, ep in (("eval_episode_success_rate", [50, 200, LAST]), ("mean_cum_match", [150, 200, 500, LAST]),
+                    ("eval_success_above_null", [250, LAST]), ("eval_gain_lost", [250, LAST]), ("eval_gain_same", [LAST]),
+                    ("eval_gain_other", [LAST]), ("eval_gain_events", [LAST]), ("eval_success_own", [LAST])):
         k = key + suf
         if k in keys:
             t = table(d, cond, k)
@@ -47,8 +48,8 @@ for name, (cond, suf) in series.items():
     print(f"{name} lost mean epochs 250+: {g[g.index>=250].mean(axis=1).mean():.3f}")
 a, p = table(d, "parasite", "eval_gain_lost"), table(d, "parasite", "eval_gain_lost_par")
 e, ep = table(d, "parasite", "eval_gain_events"), table(d, "parasite", "eval_gain_events_par")
-have = ep.loc[1499] > 0
-print("parasite with events", int(have.sum()), "mean events", round(ep.loc[1499].mean(), 3), "lost lower than agent", int((p.loc[1499][have] < a.loc[1499][have]).sum()), "of", int(have.sum()), "lost over those", round(p.loc[1499][have].mean(), 3))
+have = ep.loc[LAST] > 0
+print("parasite with events", int(have.sum()), "mean events", round(ep.loc[LAST].mean(), 3), "lost lower than agent", int((p.loc[LAST][have] < a.loc[LAST][have]).sum()), "of", int(have.sum()), "lost over those", round(p.loc[LAST][have].mean(), 3))
 ctr = {}
 for name, cond in (("agent", "parasite"), ("former", "former")):
     s = table(d, cond, "eval_episode_success_rate"); s = s[(s.index <= 500) & (s.index % 50 == 0)]

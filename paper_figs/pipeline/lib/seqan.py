@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import STUDY, SWEEP, AN, OUT
 from multiprocessing import Pool
 from pathlib import Path
@@ -26,9 +26,10 @@ def pattern(a):
 
 def one(seed):
     rng = np.random.default_rng(seed)
-    w = np.load(R / f"parasite_{seed}/simulations/parasite_{seed}/storage/001499/weights.npy", allow_pickle=True)[0]
+    w = np.load(R / f"parasite_{seed}/simulations/parasite_{seed}/storage/{LAST:06d}/weights.npy", allow_pickle=True)[0]
     G = KMeans(6, n_init=50, random_state=0).fit_predict(w["policy"].T)
     C = KMeans(9, n_init=50, random_state=0).fit_predict(PCA(10, random_state=0).fit_transform(w["visual"].T))
+    side = int(round(len(G) ** 0.5))
     tr = pd.read_pickle(f"tr_{seed}.pkl")
     ds = pd.read_pickle(f"ds_{seed}.pkl")
     obj = pd.factorize(pd.Series(list(zip(ds.context, ds.rot0))))[0]
@@ -36,7 +37,7 @@ def one(seed):
     for ep, g in tr.groupby("episode_id", sort=True):
         gg = g.groupby("goal_id", sort=True)
         first = gg[["prototype_x", "prototype_y"]].first().values
-        seqs.append(np.round(first).astype(int) @ [10, 1])
+        seqs.append(np.round(first).astype(int) @ [side, 1])
         durs.append(gg.size().values)
     assert len(seqs) == len(obj) == 360
     n = np.array([len(s) for s in seqs])
@@ -55,7 +56,7 @@ def one(seed):
             bb[i] = b[rng.permutation(i)]
         return bb
     nulls = [shuffled_next() for _ in range(100)]
-    for name, lab in (("node", np.arange(100)), ("C", C), ("G", G)):
+    for name, lab in (("node", np.arange(len(G))), ("C", C), ("G", G)):
         out[f"same_{name}"] = float((lab[a] == lab[b]).mean())
         out[f"same_{name}_null"] = float(np.mean([(lab[a] == lab[bb]).mean() for bb in nulls]))
     out["H_Cnext"] = H(C[b], C[a]) - H(C[a])
@@ -82,14 +83,14 @@ def one(seed):
                 M[i, col] = N[rng.permutation(i), col]
         return M
     later = [shuffled_later() for _ in range(100)]
-    for name, lab in (("node", np.arange(100)), ("C", C), ("G", G)):
+    for name, lab in (("node", np.arange(len(G))), ("C", C), ("G", G)):
         obs = pd.Series([pattern(r) for r in lab[N]]).value_counts()
         null = pd.concat([pd.Series([pattern(r) for r in lab[M]]).value_counts() for M in later], axis=1).fillna(0).mean(axis=1)
         for p in ("AAA", "AAB", "ABA", "ABB", "ABC"):
             out[f"pat_{name}_{p}"] = float(obs.get(p, 0) / len(N))
             out[f"pat_{name}_{p}_null"] = float(null.get(p, 0) / len(N))
 
-    X = np.stack([N[:, 1] // 10, N[:, 1] % 10, N[:, 2] // 10, N[:, 2] % 10], 1).astype(float)
+    X = np.stack([N[:, 1] // side, N[:, 1] % side, N[:, 2] // side, N[:, 2] % side], 1).astype(float)
     fits = {q: KMeans(q, n_init=20, random_state=0).fit_predict(X) for q in range(2, 11)}
     q = max(fits, key=lambda q: silhouette_score(X, fits[q]))
     out["k_sil"], out["sil"] = q, float(silhouette_score(X, fits[q]))

@@ -1,4 +1,4 @@
-from config import SEEDS
+from config import SEEDS, LAST
 from config import OUT
 import io
 import matplotlib
@@ -14,7 +14,7 @@ df = pd.read_csv(io.StringIO(text[text.index("cond,seed,epoch"):]))
 from config import OUT as STUDY_OUT
 (STUDY_OUT / "tables").mkdir(parents=True, exist_ok=True)
 df.to_csv(STUDY_OUT / "tables/fig_bump.csv", index=False)
-assert len(df) == 93 * len(SEEDS)
+assert len(df) == 3 * len(range(0, LAST, 50)) * len(SEEDS) + 3 * len(SEEDS)
 df.to_csv(OUT + "fig_bump.csv", index=False)
 df["goal"] = (df.touch + df.proprio) / 2
 df["goal_null"] = (df.touch_null + df.proprio_null) / 2
@@ -57,7 +57,7 @@ for a, t, y in zip((wc, goal, plast, pred), titles, labels):
     a.set_title(t, loc="left", fontsize=12)
     a.set_xlabel("epoch")
     a.set_ylabel(y)
-    a.set_xlim(0, 1500)
+    a.set_xlim(0, 1500 if LAST == 1499 else LAST)
     a.set_ylim(0, None)
     a.spines[["top", "right"]].set_visible(False)
     a.legend(frameon=False, fontsize=8.5)
@@ -65,7 +65,7 @@ fig.tight_layout()
 fig.savefig(OUT + "fig_bump.png", dpi=200)
 
 t = df.groupby(["cond", "epoch"])[["rho", "cross", "cross_null", "goal", "goal_null", "step_mean", "mean_lr", "mean_sigma"]].mean()
-print(t.loc["former"].loc[[0, 50, 100, 150, 200, 250, 300, 1499]].round(2).to_string())
-print(t.loc["parasite"].loc[[1499]].round(2).to_string())
+print(t.loc["former"].loc[[0, 50, 100, 150, 200, 250, 300, LAST]].round(2).to_string())
+print(t.loc["parasite"].loc[[LAST]].round(2).to_string())
 print("usable reps for cross:", df[df.epoch <= 300].groupby(["cond", "epoch"]).cross.count().loc["former"].to_dict())
-print(df[df.epoch == 1499].groupby("cond")[[f"{m}_from" for m in MAPS]].mean().round(2).to_string())
+print(df[df.epoch == LAST].groupby("cond")[[f"{m}_from" for m in MAPS]].mean().round(2).to_string())

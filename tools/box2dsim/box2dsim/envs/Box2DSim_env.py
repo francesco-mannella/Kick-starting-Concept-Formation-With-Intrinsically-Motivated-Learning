@@ -163,11 +163,13 @@ class Box2DSimOneArmEnv(gym.Env):
     def get_observation(self):
 
         joints = np.array([self.sim.joints[name].angle for name in self.joint_names])
+        contacts = self.sim.contact_listener.contact_db.get
         sensors = np.array(
             [
                 sum(
                     [
-                        self.sim.contacts(sensor_name, object_name)
+                        contacts((sensor_name, object_name), 0)
+                        + contacts((object_name, sensor_name), 0)
                         for object_name in self.object_names
                     ]
                 )
@@ -619,15 +621,14 @@ class Box2DSimOneArmOneEyeEnv(Box2DSimOneArmEnv):
         self.set_action(action)
         joints, sensors, obj_pos = self.get_observation()
 
-        self.bground_img = self.bground.step(
-            [
-                self.bground_height / 2 + self.taskspace_ylim[0],
-                self.bground_width / 2 + self.taskspace_xlim[0],
-            ]
-        )
-
         # visual
         if self.t % self.action_steps == 0:
+            self.bground_img = self.bground.step(
+                [
+                    self.bground_height / 2 + self.taskspace_ylim[0],
+                    self.bground_width / 2 + self.taskspace_xlim[0],
+                ]
+            )
             self.saliency = self.filter(self.bground_img)
             self.eye_pos = self.sample_visual(self.saliency)
             self.saliency_pos = self.max_visual(self.saliency)

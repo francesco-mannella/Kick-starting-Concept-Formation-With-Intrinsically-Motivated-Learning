@@ -19,9 +19,9 @@ def policy_map(seed):
     from sklearn.cluster import KMeans
     from sklearn.metrics import silhouette_score
     base = A / f"demos_work/seed_{seed}/parasite_{seed}/simulations/parasite_{seed}/storage/final_ckpt"
-    P = np.load(base / "weights.npy", allow_pickle=True)[0]["policy"].T[:100]
+    P = np.load(base / "weights.npy", allow_pickle=True)[0]["policy"].T
     y = KMeans(6, n_init=50, random_state=0).fit_predict(P)
-    return dict(pol_sil=float(silhouette_score(P, y)), pol_regions=int(sum(label(y.reshape(10, 10) == c)[1] for c in range(6))))
+    return dict(pol_sil=float(silhouette_score(P, y)), pol_regions=int(sum(label(y.reshape(int(round(len(y) ** 0.5)), -1) == c)[1] for c in range(6))))
 
 
 def types(seed):
@@ -37,6 +37,7 @@ def segments(seed):
     left, right = inner_faces(params)
     w = np.load(base / "weights.npy", allow_pickle=True)[0]["visual"]
     t = pd.read_csv(base / "eval/trajectory_df.csv")
+    side = int(round(w.shape[1] ** 0.5))
     rows = []
     for (es, ep), e in t.groupby(["e_seed", "episode_id"]):
         goals = [g for _, g in e.groupby("goal_id")]
@@ -44,8 +45,8 @@ def segments(seed):
             s = g[[f"s{i}" for i in range(40)]].values
             both = (s[:, left].sum(1) > 0) & (s[:, right].sum(1) > 0)
             node = np.round(g[["prototype_x", "prototype_y"]].iloc[0].values).astype(int)
-            proto = w[:, node[0] * 10 + node[1]]
-            dist = lambda n: np.linalg.norm(g[[f"{n}_x", f"{n}_y"]].values - node, axis=1)
+            proto = w[:, node[0] * side + node[1]]
+            dist = lambda n: np.linalg.norm(g[[f"{n}_x", f"{n}_y"]].values - node, axis=1) * 10 / side  # in nodes of a 10x10 map, for the score
             rows.append(dict(seed=seed, env_seed=int(es), episode=int(ep), goal=int(g.goal_id.iat[0]), steps=len(g),
                              onset=int(np.argmax(both)) if both.any() else -1, grasp=int(both.sum()), grasp_end=int(both[-10:].sum()),
                              touch_end=dist("touch")[-5:].mean(), pro_end=dist("proprio")[-5:].mean(),
