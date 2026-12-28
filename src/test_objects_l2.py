@@ -28,10 +28,35 @@ def observations(env, world, n=30):
                      for o in (env.step(action) for _ in range(n))])
 
 
-def test_default_is_grasp3t():
-    assert Parameters().obj_set == "grasp3t"
+def test_default_is_shapes3():
+    from make_shapes3_worlds import SHAPES, corners
+
+    p = Parameters()
+    assert p.obj_set == "shapes3" and p.obj_rot_kind == {"bar": 112.5}
+    assert p.obj_pos_kind == {"bar": [14.72, 11.47], "disc": [11.58, 16.29], "square": [16.14, 6.2]}
+    for rot in p.obj_rotation_conditions:
+        for stretch in (1.0, 1.05):
+            env = SMEnv(0, Parameters(obj_rotation_conditions=[rot], obj_stretch_conditions=[stretch]))
+            for world, (name, shape) in enumerate(SHAPES.items(), 1):
+                env.reset(world=world)
+                assert env.b2d_env.object_names == [name]
+                body = env.b2d_env.sim.bodies[name]
+                a = rot + np.radians(112.5 if name == "bar" else 0)
+                want = corners(*shape) * [stretch, 1 / stretch] @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) + p.obj_pos_kind[name]
+                got = np.array([body.transform * v for v in body.fixtures[0].shape.vertices])
+                dist = np.linalg.norm(got[:, None] - want[None], axis=-1)
+                assert body.type == 0 and len(got) == shape[2] and dist.min(0).max() < 1e-3 and dist.min(1).max() < 1e-3, (name, rot, stretch)
+                assert env.get_b2d_state()["rot"] == rot
+
+
+def test_shapes3_pickle():
+    import pickle
+
+    env = SMEnv(0, Parameters())
+    copy = pickle.loads(pickle.dumps(env))
     for world in (1, 2, 3):
-        assert np.array_equal(observations(make(), world), observations(make("grasp3t"), world))
+        env.reset(world=world), copy.reset(world=world)
+        assert copy.b2d_env.object_names == env.b2d_env.object_names and np.allclose(copy.get_b2d_state()["pos"], env.get_b2d_state()["pos"])
 
 
 def test_l2_polygons():
@@ -49,7 +74,6 @@ def test_l2_bodies_and_context_one():
 
 
 def test_position_per_kind():
-    assert all(p == [16.14, 6.2] for p in Parameters().obj_pos_kind.values())
     pos = {"still": [10.7, 9.3], "movable": [14.0, 6.0], "controllable": [14.0, 12.0]}
     env = SMEnv(0, Parameters(obj_set="orig", obj_pos_kind=pos, obj_stretch_conditions=[1], obj_rotation_conditions=[0.0]))
     for world, name in ((1, "still"), (2, "movable"), (3, "controllable")):
@@ -153,7 +177,8 @@ if __name__ == "__main__":
     test_mix_design()
     test_triangle_design()
     test_position_per_kind()
-    test_default_is_grasp3t()
+    test_default_is_shapes3()
+    test_shapes3_pickle()
     test_l2_polygons()
     test_l2_bodies_and_context_one()
     print("ok")

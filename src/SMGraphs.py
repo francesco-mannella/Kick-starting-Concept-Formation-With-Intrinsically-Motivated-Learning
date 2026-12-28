@@ -78,8 +78,8 @@ class GraphManager:
 
     def generate_sensor_points(self, n_sensors):
         obj_set = getattr(self.params, "obj_set", "orig")
-        if obj_set in ("grasp3s", "grasp3t") and n_sensors == len(HAND_POINTS):
-            return (HAND_POINTS_T if obj_set == "grasp3t" else HAND_POINTS).copy()
+        if obj_set in ("grasp3s", "grasp3t", "shapes3") and n_sensors == len(HAND_POINTS):
+            return (HAND_POINTS if obj_set == "grasp3s" else HAND_POINTS_T).copy()
         a = 0.707
         opoints = np.array(
             [

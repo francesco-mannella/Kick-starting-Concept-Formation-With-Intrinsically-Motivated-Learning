@@ -24,6 +24,10 @@ def get_resource(package, module, filename, text=True):
         return rp.absolute()
 
 
+# object of each context in the shapes3 set
+SHAPES3 = {1: "bar", 2: "disc", 3: "square"}
+
+
 class Box2DSimOneArmEnv(gym.Env):
     """A single 2D arm Box2DSimwith a box-shaped object"""
 
@@ -57,6 +61,7 @@ class Box2DSimOneArmEnv(gym.Env):
         self.object_friction = None
         self.object_set = "orig"
         self.object_pos = None
+        self.object_rot = None
         self.touch_effort = False
         self.set_seed()
 
@@ -230,6 +235,8 @@ class Box2DSimOneArmEnv(gym.Env):
             self.world_id = self.rng.randint(0, len(self.world_files))
 
         self.world_file = self.world_files[self.world_id]
+        if self.object_set == "shapes3" and self.world_id in SHAPES3:
+            self.world_file = get_resource("box2dsim", "models", f"shapes3_{SHAPES3[self.world_id]}.json")
         if self.object_set in ("l2", "tri", "mix", "mixg", "grasp3", "grasp3s", "grasp3t"):
             swap = {"l2": {"movable.json": "plate.json", "controllable.json": "bar.json"},
                     "grasp3": {"still.json": "grasp3_s.json", "movable.json": "grasp3_m.json", "controllable.json": "grasp3_l.json"},
@@ -269,11 +276,12 @@ class Box2DSimOneArmEnv(gym.Env):
 
                     rotation_conditions = self.rand_obj_params["rotation_conditions"]
                     rot = self.rng.choice(rotation_conditions)
+                    angle = rot + np.radians((self.object_rot or {}).get(bodyName, 0.0))
 
                     verts = np.dot(
                         [
-                            [np.cos(rot), -np.sin(rot)],
-                            [np.sin(rot), np.cos(rot)],
+                            [np.cos(angle), -np.sin(angle)],
+                            [np.sin(angle), np.cos(angle)],
                         ],
                         verts,
                     )
@@ -426,6 +434,8 @@ class Box2DSimOneArmEnv(gym.Env):
 
         self.choose_worldfile(world_id)
         self.object_names = self.world_object_names[self.world_id]
+        if self.object_set == "shapes3" and self.world_id in SHAPES3:
+            self.object_names = [SHAPES3[self.world_id]]
 
         if world_dict is None:
             world_dict = Sim.loadWorldJson(self.world_file)

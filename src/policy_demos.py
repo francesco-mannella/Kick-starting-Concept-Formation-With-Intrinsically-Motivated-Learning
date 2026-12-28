@@ -17,7 +17,7 @@ from best_goal_trajectories import score_segments  # noqa: E402
 
 ENV = {**os.environ, "OMP_NUM_THREADS": "1", "MPLBACKEND": "agg",
        "PYTHONPATH": os.pathsep.join([str(SRC)] + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p])}
-OBJECTS = {1: "blue-cube", 2: "red-triangle", 3: "green-stick"}
+OBJECTS = {1: "bar", 2: "disc", 3: "square"}
 
 
 def checkpoint(work, seed):
@@ -151,7 +151,7 @@ def parse_arguments():
     parser.add_argument("--epoch", type=int, default=1499)
     parser.add_argument("--seed", type=int, default=None, help="Skip the ranking and use this seed")
     parser.add_argument("--parallel", type=int, default=12)
-    parser.add_argument("--labels", default=None, help="Comma list of three names for contexts 1, 2, 3 (default blue-cube,red-triangle,green-stick)")
+    parser.add_argument("--labels", default=None, help="Comma list of three names for contexts 1, 2, 3 (default bar,disc,square)")
     parser.add_argument("--min-steps", type=int, default=15)
     parser.add_argument("--max-end", type=float, default=3.5)
     parser.add_argument("--min-gain", type=float, default=1.5)

@@ -147,8 +147,9 @@ class Parameters(ParameterManager):
         obj_y=0.5,
         obj_damping=None,
         obj_friction=None,
-        obj_set="grasp3t",
-        obj_pos_kind={"still": [16.14, 6.2], "movable": [16.14, 6.2], "controllable": [16.14, 6.2]},
+        obj_set="shapes3",
+        obj_pos_kind={"bar": [14.72, 11.47], "disc": [11.58, 16.29], "square": [16.14, 6.2]},
+        obj_rot_kind={"bar": 112.5},  # degrees, added to the rotation condition
         fovea_range=8.0,
         maximum_goal_activation=575.0,
     ):
@@ -302,6 +303,7 @@ class Parameters(ParameterManager):
         self.obj_friction = obj_friction
         self.obj_set = obj_set
         self.obj_pos_kind = obj_pos_kind
+        self.obj_rot_kind = obj_rot_kind
         self.fovea_range = fovea_range
         self.maximum_goal_activation = maximum_goal_activation
         self.evaluation_episodes = evaluation_episodes

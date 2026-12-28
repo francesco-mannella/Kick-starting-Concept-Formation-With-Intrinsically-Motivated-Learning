@@ -7,19 +7,21 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Polygon
 
 from config import AN, OUT
+from make_shapes3_worlds import corners
 
 DS = int(__import__("os").environ["DEMO_SEED"]); S = OUT / "goals"; z = np.load(AN / f"goals/map{DS}.npz"); free, obj = z["free"], z["obj"]
 N = np.array([np.bincount(free[obj == o], minlength=100) for o in range(9)]); main = N.argmax(1)
 DARK, LIGHT = ["#8a3d0c", "#123f7a", "#14694a"], ["#f6cfa9", "#b9d3f2", "#aee3cb"]
-SIZE, ROT, SIDE = ["small", "medium", "large"], ["0°", "22.5°", "45°"], [.27, .33, .39]
+SIZE, ROT, SHAPE = ["bar", "disc", "square"], ["0°", "22.5°", "45°"], [(.11, .46, 6), (.33, .33, 12), (.37, .37, 4)]
+ANGLE = lambda o: 22.5 * (o % 3) + 112.5 * (o < 3)
 POS = {1: [(0, 0)], 2: [(-.23, .2), (.23, -.2)], 3: [(-.24, .23), (.24, .23), (0, -.23)]}
 plt.rcParams.update({"font.size": 13})
 
 def icon(ax, x, y, o, dark, text="", k=1.0):
-    a = np.radians(22.5 * (o % 3)); R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
-    q = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * SIDE[o // 3] * k / 2 @ R.T + [x, y]
+    a = np.radians(ANGLE(o)); R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    q = corners(*SHAPE[o // 3]) * k @ R.T + [x, y]
     ax.add_patch(Polygon(q, fc=(DARK if dark else LIGHT)[o // 3], ec=DARK[o // 3], lw=1, zorder=3))
-    ax.text(x, y, text, ha="center", va="center", fontsize=9.5, color="white" if dark else "black", zorder=4)
+    ax.text(x + .13 * (o < 3), y + .13 * (o < 3), text, ha="center", va="center", fontsize=9.5, color="white" if dark and o > 2 else "black", zorder=4)  # beside the thin bar
 
 W, H = 12.5, 17.6; box = lambda x, y, w, h: [x / W, y / H, w / W, h / H]
 fig = plt.figure(figsize=(W, H)); ax = fig.add_axes(box(.25, 8.95, 8.2, 8.2)); kx = fig.add_axes(box(8.95, 8.95, 3.4, 8.2))
@@ -31,7 +33,7 @@ for g in range(100):
 ax.set_xlim(-.52, 9.52); ax.set_ylim(-.52, 9.52); ax.set_aspect("equal"); ax.axis("off")
 kx.set_xlim(0, 3.6); kx.set_ylim(0, 12.53); kx.set_aspect("equal"); kx.axis("off")
 kx.text(0, 11.6, "object", fontsize=14, weight="bold")
-for j in range(3): kx.text(1.45 + .85 * j, 10.95, ROT[j], ha="center")
+for j in range(3): kx.text(1.45 + .85 * j, 10.95, "+" * (j > 0) + ROT[j], ha="center")
 for i in range(3):
     kx.text(0, 10.2 - .8 * i, SIZE[i], va="center")
     for j in range(3): icon(kx, 1.45 + .85 * j, 10.2 - .8 * i, 3 * i + j, True, k=1.35)
@@ -49,7 +51,7 @@ for o in range(9):
         top = g == main[o]
         b.add_patch(Rectangle((g % 10 - .5, g // 10 - .5), 1, 1, fc="none", ec="white", lw=5, zorder=3 + 2 * top, clip_on=False))
         b.add_patch(Rectangle((g % 10 - .5, g // 10 - .5), 1, 1, fc="none", ec="#e3170a" if top else "black", lw=2.4, zorder=4 + 2 * top, clip_on=False))
-    b.set_xticks([]); b.set_yticks([]); b.set_title(f"{SIZE[o // 3]}, {ROT[o % 3]}", loc="left", fontsize=13, pad=4)
+    b.set_xticks([]); b.set_yticks([]); b.set_title(f"{SIZE[o // 3]}, {ANGLE(o):g}°", loc="left", fontsize=13, pad=4)
 cb = fig.colorbar(im, cax=fig.add_axes(box(9.0, 4.6, .3, 3.1)), ticks=np.arange(0, 1.01, .2)); cb.set_label("fraction of the 10 copies\non which the goal succeeds", fontsize=13); cb.outline.set_linewidth(.6)
 for y, c, t in ((3.7, "#e3170a", "goal selected most\nfrequently"), (2.9, "black", "other selected goals")):
     q = fig.add_axes(box(9.0, y, .3, .3)); q.set_xticks([]); q.set_yticks([]); fig.text(9.5 / W, (y + .15) / H, t, va="center")

@@ -86,7 +86,7 @@ video.set_xlim(hi[0] + 0.6 / scale - video_w / scale, hi[0] + 0.6 / scale); vide
 video.set_position([video_x / W, ROW / H, video_w / W, TOPH / H])
 print("frames_h", round(frames_h, 3), "scale", round(scale, 3))
 
-animator.episode_label.set_text(["small", "medium", "large"][EPISODE % 3] + " square\nrotation " + ["0", "22.5", "45"][EPISODE // 3 % 3] + chr(176)); animator.episode_label.set_fontsize(13)
+animator.episode_label.set_text(["bar", "disc", "square"][EPISODE % 3] + "\nrotation " + (["112.5", "135", "157.5"] if EPISODE % 3 == 0 else ["0", "22.5", "45"])[EPISODE // 3 % 3] + chr(176)); animator.episode_label.set_fontsize(13)
 animator.episode_label.set_position((1.0, 1.0))
 animator.episode_label.set_verticalalignment("top")
 tip = lambda i: pp.plot_polyline(np.degrees(trajectory[["d1", "d2", "d3", "d4", "d5"]].iloc[i].to_numpy()), [1, 1, 1, .5, .5])[1]

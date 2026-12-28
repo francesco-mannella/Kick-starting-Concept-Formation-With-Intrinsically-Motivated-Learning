@@ -198,7 +198,7 @@ def figures(folder, sid, name, seeds, base, wide, flex):
         for c, (ax, usual) in enumerate(zip(axes.flat, usual_nodes(base[s]))):
             ax.imshow(np.bincount(ids[cell == c], minlength=100).reshape(10, 10).T / (cell == c).sum(), cmap="YlGnBu", vmin=0)
             ax.add_patch(plt.Rectangle((usual // 10 - .5, usual % 10 - .5), 1, 1, fill=False, ec="red"))
-            ax.set_title(f"size {'SML'[c // 3]}, rotation {c % 3}")
+            ax.set_title(f"{('bar', 'disc', 'square')[c // 3]}, rotation {c % 3}")
         fig.suptitle(f"{name}: seed {s}")
         fig.savefig(path(f"density_seed{s}"), dpi=90)
         density.append(f"f/{sid}_density_seed{s}.png")
@@ -223,7 +223,7 @@ def main():
     for c in range(9):
         pos = {s: sensor_tables(str(base[s]["obj_set"]))[0] for s in seeds}
         m = {s: base[s]["cell"] == c for s in seeds}
-        cells.append(dict(cell=f"{'SML'[c // 3]} {angles[c % 3]:g}",
+        cells.append(dict(cell=f"{('bar', 'disc', 'square')[c // 3]} {angles[c % 3]:g}",
                           touch=np.mean([(base[s]["touch"][m[s]] > 0).any((1, 2)).mean() for s in seeds]),
                           tip=np.mean([(base[s]["touch"][m[s]][..., pos[s] >= 1.7] > 0).any((1, 2)).mean() for s in seeds]),
                           nodes=np.mean([len(np.unique(base[s]["id"][m[s]])) for s in seeds]),

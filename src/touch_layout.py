@@ -18,7 +18,7 @@ DISTAL_IN_T = [0.02, 0.14, 0.26, 0.38, 0.51, 0.61, 0.72, 0.83, 0.96]
 FINGERS = (("Claw21", "Claw22", "high"), ("Claw11", "Claw12", "low"))
 
 
-SKETCH_SETS = ("grasp3s", "grasp3t")
+SKETCH_SETS = ("grasp3s", "grasp3t", "shapes3")
 
 
 def inner_slices(obj_set):
@@ -81,4 +81,4 @@ INNER_COLOUR, OUTER_COLOUR, LINK_COLOUR = "#b03a2e", "#1f618d", "#d5d8dc"
 
 def sensor_links(obj_set):
     """Finger links drawn behind the sensors of the touch plots (none for the classic layout)."""
-    return {"grasp3s": HAND_LINKS, "grasp3t": HAND_LINKS_T}.get(obj_set, [])
+    return {"grasp3s": HAND_LINKS, "grasp3t": HAND_LINKS_T, "shapes3": HAND_LINKS_T}.get(obj_set, [])

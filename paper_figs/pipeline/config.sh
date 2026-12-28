@@ -4,10 +4,12 @@ CODE=${CODE:-$(cd "$PIPE/../.." && pwd)}
 : "${STUDY:?export STUDY=<study folder>}"
 export STUDY
 # name of the sweep in reports, pages and temporary files
-ID=${ID:-knorm2sigma3inv001gfbgraydup}
+ID=${ID:-shapes3}
 SWEEP=$STUDY/runs/sweep
 # trained and replayed on MAIN_HOST and on PEER_HOST
 SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
+# trained and replayed on each machine by machine.sh
+SEEDS_mind1=100-106; SEEDS_mind2=107-113; SEEDS_live=114-119
 export SEEDS=${SEEDS:-100-119}
 seed_list(){ local p; for p in ${SEEDS//,/ }; do seq ${p%-*} ${p#*-}; done; }
 AN=$STUDY/analyses
@@ -19,9 +21,9 @@ PY=${PY:-$HOME/venv3/bin/python}
 if [ -z "$DEMO_SEED" ] && [ -f $OUT/demo_choice/demo_choice.env ]; then . $OUT/demo_choice/demo_choice.env; fi
 export DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL S3_EP
 need_demo(){ : "${DEMO_SEED:?run 09_choose_demo.sh, or export the demo choice}"; }
-MAIN_HOST=mind2
-PEER_HOST=mind1
-EXTRA_HOST=davide
+MAIN_HOST=mind1
+PEER_HOST=mind2
+EXTRA_HOST=live
 # goal replays (step 45) shared by MAIN_HOST (NPROC processes) with these machines, as host:processes; empty: MAIN_HOST only
 GOAL_HOSTS=${GOAL_HOSTS-$PEER_HOST:12 $EXTRA_HOST:14}
 # relative to the peer's home
@@ -32,4 +34,5 @@ MAX_LOAD_MAIN=${MAX_LOAD_MAIN:-16}
 MIN_FREE_G=${MIN_FREE_G:-6}
 export MPLBACKEND=agg OMP_NUM_THREADS=1 PYTHONPATH=$CODE/src:$CODE/tools/box2dsim:$PIPE/lib
 # capped MEM command...: run under a memory limit so a batch cannot take the machine down
-capped(){ local m=$1; shift; systemd-run --user --scope -q -p MemoryMax=$m -p MemorySwapMax=0 nice -n 5 "$@"; }
+# NOCAP: no systemd scope (local_queue.py checks the memory itself)
+capped(){ local m=$1; shift; [ -z "$NOCAP" ] || { "$@"; return; }; systemd-run --user --scope -q -p MemoryMax=$m -p MemorySwapMax=0 nice -n 5 "$@"; }
