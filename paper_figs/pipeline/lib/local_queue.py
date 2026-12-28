@@ -18,7 +18,7 @@ OPTS = sp.run(["bash", "-c", f"eval \"$(sed -n '/^OPTS=(/,/goal_uniform_fallback
 assert any("shapes3" in o for o in OPTS) and any("snapshot_every" in o for o in OPTS), OPTS
 ARMS = ("pol", "comp", "polcomp", "sens")
 # peak memory in GB, measured on the paper's seed 100 and in the first hours of this study
-GB = (("ent_", 5.7), ("parasite_|former_|events_", 3), ("aff_|gain_|early_", 2.7), ("reset_check|reset_weights", 1), ("goals_|free_|r5s5_", 2.3), ("", 2))
+GB = (("ent_", 5.7), ("parasite_", 3), ("aff_|gain_|early_", 2.7), ("former_|events_", 2.5), ("goals_.*_0$|r5s5_", 2.4), ("free_", 2.1), ("goals_", 1.7), ("reset_check|reset_weights", 1), ("reset_|demos_", 1.5), ("", 2))
 jobs = []
 
 
