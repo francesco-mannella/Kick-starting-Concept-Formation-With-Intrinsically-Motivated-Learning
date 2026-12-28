@@ -25,7 +25,7 @@ Figures 1 and 2 are hand-drawn and not covered. This skill does not edit paper t
 3. When the job ends, stop the watcher by its task id.
 Batches already run under `capped` (systemd memory limit, niced). Do not run steps in parallel on one machine
 without adding up their memory limits.
-Step 45 (Fig 8, Fig S1) also runs on the `GOAL_HOSTS` of `config.sh` (host:processes): `lib/goals_split.py` sends code and checkpoints from
+Step 45 (Fig 8, Fig S2) also runs on the `GOAL_HOSTS` of `config.sh` (host:processes): `lib/goals_split.py` sends code and checkpoints from
 mind2 and copies the results back, log `runs/goals_split.log`. `GOAL_HOSTS=` keeps it on mind2.
 
 ## Steps, in order
@@ -33,19 +33,19 @@ mind2 and copies the results back, log `runs/goals_split.log`. `GOAL_HOSTS=` kee
 | step | makes | reads | recomputes when | time |
 |---|---|---|---|---|
 | `00_sweep.sh m1` on mind1, then `00_sweep.sh m2` on mind2 | runs, gains, sweep tables | nothing | always | about a day |
-| `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S1, S3e, S4 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
-| `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep`, demo choice | always | 1 min |
-| `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records`, demo choice | always | minutes |
+| `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S1, S2, S4e, S5 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
+| `10_demo_policymap.sh` | Figs 3, 4 (visual and policy maps), S1 (policy maps of agent and parasite) | `runs/sweep`, demo choice | always | 1 min |
+| `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records` (its `event_t` ends the first goal), demo choice | always | minutes |
 | `25_replays.sh` | nothing itself: the replays of 30 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | not timed without the empowerment replays |
-| `30_learning.sh` | Figs 6, S2 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
-| `40_empowerment.sh` | Fig 7 (I(C;E), I(G;E)) | `analyses/emp/free_agent`, `free_par`, checkpoints at epochs 10-40 (`EARLY_RUNS`) | missing free runs only | 1 min; about 30 min from empty (400 runs, 12 at a time) |
-| `45_goals.sh` | Figs 8, S1 | `analyses/goals/out` (1200 files, 2.7 GB), checkpoints of agents and formers at 50-1499 | missing replays only; a table only if a replay of its epoch is newer (delete `analyses/goals/res` after a change of `goals_analyse.py`) | 10 min; about 225 CPU-hours from empty |
-| `50_entropy.sh` | Fig S5 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
+| `30_learning.sh` | Figs 6, S3 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
+| `40_empowerment.sh` | Fig 7 (I(C;E), I(G;E)) | `analyses/emp/first_goal_agent`, `first_goal_par`, checkpoints at epochs 10-40 (`EARLY_RUNS`) | missing free runs only | 1 min; about 30 min from empty (400 runs, 12 at a time) |
+| `45_goals.sh` | Figs 8, S2 | `analyses/goals/out` (1200 files, 2.7 GB), checkpoints of agents and formers at 50-1499 | missing replays only; a table only if a replay of its epoch is newer (delete `analyses/goals/res` after a change of `goals_analyse.py`) | 10 min; about 225 CPU-hours from empty |
+| `50_entropy.sh` | Fig S6 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
 | `60_early.sh` | Fig 9 | sweep tables | always | seconds |
 | `70_reset.sh` | Fig 10 | `analyses/reset/*` | trains only with `TRAIN=` | seconds; hours with training |
-| `80_supp.sh` | Figs S3, S4 | checkpoints, demo choice | always | 3 min |
+| `80_supp.sh` | Figs S4, S5 | checkpoints, demo choice | always | 3 min |
 | `report_numbers.sh` | values quoted in the text | all of the above | always | 10 s |
-| `47_paper_numbers.sh` | every value quoted in the text, with its test; writes `rebuild/tables/groups_table.csv` | all of the above, 45 included | always | 15 s |
+| `47_paper_numbers.sh` | every value quoted in the text, with its test; writes `groups_table.csv`, `cg_match.csv` and `policy_variance.csv` in `rebuild/tables` | all of the above, 45 included | always | 15 s |
 | `DOCS=<checkout> 90_export.sh` | copies figures into the paper | `rebuild/` | always | seconds |
 
 Run 09-80 from `paper_figs/pipeline` on mind2. 70 needs 60; 30 comes before 80; 45 needs the formers.
@@ -92,16 +92,19 @@ Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if th
 - Viewers, artifacts and settings of the sweep: skill `yoked-control`.
 
 ## Hand choices
-- Demo: 09 keeps segments with at most 7 policy regions and ranks them by pursuit score, then policy-map silhouette
+- Demo: 09 keeps segments with at most 10 connected policy regions (9 groups) and ranks them by pursuit score, then policy-map silhouette
   (rule of the Supplement), and writes it to `rebuild/demo_choice/demo_choice.env`, which 10, 20 and 80 read; edit the file, or export
   `DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL`, to use another. Redo the choice for every new sweep.
-- Fig S4: `demo_gray.py` takes, in the first (largest) cluster of Fig S3e, the episode whose final postures differ most; to fix another one add `S3_EP=<n>` to the same file.
+- Fig S5: `demo_gray.py` takes, in the first (largest) cluster of Fig S4e, the episode whose final postures differ most; to fix another one add `S3_EP=<n>` to the same file.
 - Old study `gray_combined`: `DEMO_SEED=118 DEMO_ENV_SEED=307 DEMO_EPISODE=8 DEMO_GOAL=3 S3_EP=50`.
-- Fig 4: 6 groups, colour variant 2. Fig 5: 8 types.
+- `C` and `G`: 9 groups each. Fig 5: 8 types.
+- `E`, `T` and the final posture are read during the first goal: from step 50 to the end of the block of 5 steps with the first match event, or to step 150. `T` is resampled to 20 points (`first_goal` in `ent_stats.py`).
+  Not cut: events lost with another movement (step 30), the imposed goals (45), the goal sequences (80) and the types of the demo choice (09).
+  Studies made before this rule have uncut runs in `analyses/emp/free_agent` and `free_par`; step 40 does not read them.
 
 ## Replications and seeds
 `SEEDS` (default `100-119`; lists such as `100-109,115-119` also work) sets the replications used by steps 09-80 and
-`report_numbers.sh`. Figs 3, 5, S1, S3e and S4 show the replication of the demo choice.
+`report_numbers.sh`. Figs 3, 4, 5, S1, S2, S4e and S5 show the replication of the demo choice.
 
 ## Adding replications to a finished study
 Only for runs of the same code and settings. Train the new seeds in their own `STUDY` (with `SEEDS_MAIN`, `SEEDS_PEER`), then:

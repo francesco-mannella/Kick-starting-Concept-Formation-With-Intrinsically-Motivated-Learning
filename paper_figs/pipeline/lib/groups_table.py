@@ -5,7 +5,7 @@ import numpy as np, pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from config import AN, OUT, SEEDS, SWEEP
-from ent_stats import BASE, H, cmi, shuffle_within, types
+from ent_stats import BASE, H, cmi, first_goal, shuffle_within, types
 
 LAST = 1499
 KS = (3, 6, 9, 14, 20)
@@ -18,9 +18,9 @@ def objects(d):
 
 def job(a):
     s, e = a
-    f = np.load(AN / f"emp/free_agent/free_{s}_{e:06d}.npz")
+    f = np.load(AN / f"emp/first_goal_agent/free_{s}_{e:06d}.npz")
     w = np.load(SWEEP / f"parasite_{s}/simulations/parasite_{s}/storage/{e:06d}/weights.npy", allow_pickle=True)[0]
-    reg = KMeans(6, n_init=50, random_state=0).fit_predict(w["policy"].T)
+    reg = KMeans(9, n_init=50, random_state=0).fit_predict(w["policy"].T)
     V = {f"C{k}": vis(w["visual"], k) for k in KS}
     n, p = f["node0"], f["p_free"].astype(float)
     km = KMeans(8, n_init=10, random_state=0).fit(p)
@@ -34,7 +34,7 @@ def job(a):
             out.append(dict(seed=s, epoch=e, given=nm, effect=ef, I=cmi(x, g, c), I0=np.mean([cmi(x, shuffle_within(g, c, rng), c) for _ in range(50)]), HG=H(g, c) - H(c)))
     idx = np.where(d["own_t"] >= 0)[0]
     if len(idx) >= 100:
-        m, j = d["node"], d["joints"].astype(float)
+        m, j = d["node"], first_goal(d["joints"], d["own_t"]).astype(np.float32).astype(float)
         C, G = {k: v[m] for k, v in V.items()} | {"O": objects(d)}, reg[m]
         acc = {k: [] for k in C}
         for _ in range(100 if e >= 250 else 60):

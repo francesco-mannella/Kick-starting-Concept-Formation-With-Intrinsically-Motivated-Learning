@@ -31,6 +31,13 @@ def shuffle_within(G, C, rng):
     return out
 
 
+def first_goal(j, event):
+    """Joints from step 50 to the end of the first goal (block of 5 steps with the first match event, or step 150), resampled to 20 points."""
+    n = np.where(event >= 0, np.minimum((event // 5 + 1) * 5 - 50, 100), 100) + 1
+    u = np.linspace(0, 1, 20)
+    return np.stack([np.stack([np.interp(u, np.linspace(0, 1, k), c) for c in x[:k].T], 1) for x, k in zip(j, n)])
+
+
 def types(j, n_init):
     x = (j - j.mean((0, 1))) / np.maximum(j.std((0, 1)), 1e-6)
     return KMeans(8, n_init=n_init, random_state=0).fit_predict(PCA(10, random_state=0).fit_transform(x.reshape(len(j), -1)))
@@ -43,9 +50,9 @@ def visual_groups(w):
 def job(sweep, seed, epoch, per_cell):
     d = np.load(BASE / f"rec_{sweep}" / f"{seed}_{epoch:06d}_{per_cell}.npz")
     last = np.load(BASE / f"rec_{sweep}" / f"{seed}_001499_40.npz")
-    node, j = d["node"], d["joints"].astype(float)
+    node, j = d["node"], first_goal(d["joints"], d["own_t"]).astype(np.float32).astype(float)
     C = visual_groups(d["visual"])[node]
-    G = KMeans(6, n_init=50, random_state=0).fit_predict(d["policy"].T)[node]
+    G = KMeans(9, n_init=50, random_state=0).fit_predict(d["policy"].T)[node]
     obj = np.unique([f"{c}_{r:.3f}" for c, r in zip(d["ctx"], np.round(d["rot0"] / (np.pi / 8)))], return_inverse=True)[1]
     idx = np.where(d["own_t"] >= 0)[0]
     row = dict(seed=seed, epoch=epoch, per_cell=per_cell, n_event=len(idx))

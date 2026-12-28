@@ -9,8 +9,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import to_rgb
 from matplotlib.patches import Polygon, Rectangle
 from scipy.stats import wilcoxon
+from skimage.color import lab2rgb, rgb2lab
 
 (OUT / "supp").mkdir(parents=True, exist_ok=True)
 OUT = str(OUT / "supp") + "/"
@@ -23,10 +25,11 @@ assert len(df) == len(SEEDS) and d["stored"] == d["rerun"]
 df.merge(mg, on="seed", suffixes=("_all", "")).to_csv(OUT + "fig_goal_sequences.csv", index=False)
 OBS, NUL = "#123f7a", "#c9c8c4"
 G = np.array(d["G"])
-order = np.argsort(-np.bincount(G, minlength=6), kind="stable")
-rank = np.empty(6, int)
-rank[order] = np.arange(6)
-greys = ["#f4eddb", "#dfded5", "#cbced0", "#b5c0c9", "#9eb0c2", "#8aa2bd"]
+order = np.argsort(-np.bincount(G, minlength=9), kind="stable")
+rank = np.empty(9, int)
+rank[order] = np.arange(9)
+ends = np.array([rgb2lab(np.array(to_rgb(c))[None, None])[0, 0] for c in ("#f4edd9", "#8aa2bd")])
+greys = np.clip(lab2rgb((ends[0] + (ends[1] - ends[0]) * np.linspace(0, 1, 9)[:, None])[None])[0], 0, 1)
 
 
 def paired(a, cols, labels, ylabel, df=df, nulls=True):
@@ -70,7 +73,7 @@ paired(ax[3], ["nmi_C1", "nmi_G1", "nmi_obj"], [r"I($K_{23}$; $C_1$)", r"I($K_{2
 titles = ["a  Goals per episode", "b  Consecutive goals, all", "c  Information, distinct goals", "d  Information between goal 1 and goals 2, 3"]
 for a, t in zip(ax, titles):
     a.set_title(t, loc="left", fontsize=12)
-    a.set_ylim(0, a.get_ylim()[1] * 1.12)
+    a.set_ylim(0, a.get_ylim()[1] * (1.25 if a is ax[3] else 1.12))
     a.legend(frameon=False, fontsize=8.5)
 
 seqs, cl = np.array(clusters["seqs"]), np.array(clusters["cl"])
@@ -86,8 +89,10 @@ for i, c in enumerate(big):
         a.scatter(*xy[0], s=9, fc="white", ec="#35803a", lw=0.7, zorder=3)
         a.scatter(*xy[2], s=14, marker="*", color="#c0392b", lw=0, zorder=4)
     a.set(xlim=(0, 10), ylim=(0, 10), aspect="equal", xticks=[], yticks=[])
-    a.set_title(("e  " if i == 0 else "") + f"{(cl == c).sum()} episodes", loc="left", fontsize=10)
+    a.set_title(f"group {i + 1}\n{(cl == c).sum()} episodes", loc="left", fontsize=9)
+    row = a if i == 0 else row
 fig.tight_layout()
+fig.text(row.get_position().x0, row.get_position().y1 + 0.042, "e  Chains of distinct goals, six largest groups of episodes", fontsize=12, va="bottom")
 fig.savefig(OUT + "fig_goal_sequences.png", dpi=200)
 plt.close(fig)
 

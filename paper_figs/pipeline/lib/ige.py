@@ -12,12 +12,12 @@ mi = lambda x, *c: H(x) + H(*c) - H(x, *c)
 
 
 def agent(s, e):
-    f = np.load(AN / f"emp/free_agent/free_{s}_{e:06d}.npz")
+    f = np.load(AN / f"emp/first_goal_agent/free_{s}_{e:06d}.npz")
     return f["node0"], f["e_free"].astype(int), f["p_free"].astype(float)
 
 
 def par(s, e):
-    f = np.load(AN / f"emp/free_par/free_{s}_{e:06d}.npz")
+    f = np.load(AN / f"emp/first_goal_par/free_{s}_{e:06d}.npz")
     return f["node0"], f["e_free"].astype(int), f["p_free"].astype(float)
 
 

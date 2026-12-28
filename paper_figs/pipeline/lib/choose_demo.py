@@ -20,8 +20,8 @@ def policy_map(seed):
     from sklearn.metrics import silhouette_score
     base = A / f"demos_work/seed_{seed}/parasite_{seed}/simulations/parasite_{seed}/storage/final_ckpt"
     P = np.load(base / "weights.npy", allow_pickle=True)[0]["policy"].T[:100]
-    y = KMeans(6, n_init=50, random_state=0).fit_predict(P)
-    return dict(pol_sil=float(silhouette_score(P, y)), pol_regions=int(sum(label(y.reshape(10, 10) == c)[1] for c in range(6))))
+    y = KMeans(9, n_init=50, random_state=0).fit_predict(P)
+    return dict(pol_sil=float(silhouette_score(P, y)), pol_regions=int(sum(label(y.reshape(10, 10) == c)[1] for c in range(9))))
 
 
 def types(seed):
@@ -58,7 +58,7 @@ seg = pd.DataFrame(sum([segments(s) for s in SEEDS], []))
 seg = seg.drop_duplicates(["seed", "episode", "goal", "steps", "grasp", "touch_end"])
 ok = seg[seg.steps.between(30, 120) & (seg.onset >= 5) & (seg.grasp_end >= MIN_GEND) & (seg.ndark >= 6) & (seg.match >= MIN_MATCH)].copy()
 ok = ok.merge(ty, on="seed")
-ok = ok[(ok.type_min_share >= MIN_SHARE) & (ok.pol_regions <= 7)]
+ok = ok[(ok.type_min_share >= MIN_SHARE) & (ok.pol_regions <= 10)]
 ok["score"] = (ok.grasp_end / 5 + ok.grasp.clip(upper=30) / 15 - (ok.touch_end + ok.pro_end) / 2 + ok.ndark.clip(upper=40) / 40
                + 2 * ok.match + W_TYPES * ok.type_entropy)
 ok = ok.sort_values(["score", "pol_sil", "episode"], ascending=[False, False, True])
@@ -71,6 +71,7 @@ assert len(ok), "no segment passes the filters"
 b = ok.iloc[0]
 (out / "demo_choice.env").write_text(f"DEMO_SEED={int(b.seed)} DEMO_ENV_SEED={int(b.env_seed)} DEMO_EPISODE={int(b.episode)} DEMO_GOAL={int(b.goal)}\n")
 cols = ["seed", "env_seed", "episode", "goal", "steps", "onset", "grasp", "grasp_end", "touch_end", "pro_end", "ndark", "match", "type_min_share", "type_entropy", "pol_sil", "pol_regions", "score"]
+print(f"mean silhouette of the 9 goal regions {ty.pol_sil.mean():.3f}")
 print(f"seeds {len(ty)}, segments {len(seg)}, pass {len(ok)}; seeds with all {K} types >= {MIN_SHARE:.0%}: {int((ty.type_min_share >= MIN_SHARE).sum())}")
 print(ok[cols].head(10).round(2).to_string(index=False))
 print("best per seed")

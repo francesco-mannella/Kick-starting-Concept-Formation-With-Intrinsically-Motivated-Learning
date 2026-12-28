@@ -5,8 +5,8 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 DARK, LIGHT, ORANGE, SAND, INK, MUTE = "#123f7a", "#35c48e", "#e0621f", "#f2ab6b", "#191919", "#666666"
-COL = {("agent", "C9"): DARK, ("agent", "G6"): LIGHT, ("parasite", "C9"): ORANGE, ("parasite", "G6"): SAND}
-NAME = {"C9": "condition  I(C;E)", "G6": "goal  I(G;E)"}
+COL = {("agent", "C9"): DARK, ("agent", "G9"): LIGHT, ("parasite", "C9"): ORANGE, ("parasite", "G9"): SAND}
+NAME = {"C9": "condition  I(C;E)", "G9": "goal  I(G;E)"}
 rng = np.random.default_rng(0)
 plt.rcParams.update({"font.size": 16, "axes.linewidth": 1.0})
 p = pd.read_csv("touch_CG.csv")
@@ -14,7 +14,7 @@ d = p[p.epoch == 1499]
 fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 6.6), gridspec_kw=dict(width_ratios=[1, 1.15], wspace=0.18))
 
 ticks = []
-for j, v in enumerate(("C9", "G6")):
+for j, v in enumerate(("C9", "G9")):
     for m, who in enumerate(("agent", "parasite")):
         e, pos, c = d[d.who == who], 2.4 * j + m, COL[who, v]
         vals = e[v].values
@@ -36,7 +36,7 @@ q = p[p.epoch <= 500]
 x = sorted(q.epoch.unique())
 bx.axvline(50, color="0.85", lw=1.2, zorder=0)
 for who, ls in (("agent", "-"), ("parasite", "--")):
-    for v, m in (("C9", "o"), ("G6", "s")):
+    for v, m in (("C9", "o"), ("G9", "s")):
         g, c = q[q.who == who].groupby("epoch"), COL[who, v]
         mu, se = g[v].mean().values, g[v].sem().values
         bx.fill_between(x, mu - se, mu + se, color=c, alpha=0.15, lw=0)

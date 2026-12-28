@@ -1,5 +1,5 @@
 #!/bin/bash
-# Figs S3 (goal sequences) and S4 (example episode)
+# Figs S4 (goal sequences) and S5 (example episode)
 source "$(dirname "$0")/config.sh"
 set -e
 need_demo

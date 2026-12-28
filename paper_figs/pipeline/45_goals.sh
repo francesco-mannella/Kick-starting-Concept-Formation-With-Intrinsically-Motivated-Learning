@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fig 8 (each goal imposed on 90 object copies; agent, parasite, former parasite) and Fig S1 (goal map of the demo seed); missing runs are simulated, NPROC at a time here and on the GOAL_HOSTS; REPLAY_ONLY: only the simulations, here (of JOBS, lines "group seed epoch chunk", if given)
+# Fig 8 (each goal imposed on 90 object copies; agent, parasite, former parasite) and Fig S2 (goal map of the demo seed); missing runs are simulated, NPROC at a time here and on the GOAL_HOSTS; REPLAY_ONLY: only the simulations, here (of JOBS, lines "group seed epoch chunk", if given)
 source "$(dirname "$0")/config.sh"
 set -e
 [ -n "$REPLAY_ONLY" ] || need_demo

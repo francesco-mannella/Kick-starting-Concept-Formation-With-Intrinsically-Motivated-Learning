@@ -75,7 +75,7 @@ for a in ("comp", "pol", "polcomp", "sens", "former"):
             if a != o: test(f"{c} {a} vs {o}", p[p.arm == a][c], p[p.arm == o][c])
 
 head("control over the object")
-c = pd.read_csv(OUT / "emp/touch_CG.csv"); V = ["C9", "G6", "C6", "G9"]
+c = pd.read_csv(OUT / "emp/touch_CG.csv"); V = ["C9", "G9", "C6", "G6"]
 print(c[c.epoch.isin([10, 50, 100, 250, 500, LAST])].groupby(["who", "epoch"])[["HE"] + sum([[x, x + "0"] for x in V], [])].mean().round(3).to_string())
 by = lambda who, e: c[(c.who == who) & (c.epoch == e)].set_index("seed")
 for who in ("agent", "parasite"):
@@ -85,10 +85,22 @@ for who in ("agent", "parasite"):
         for e0, e1 in ((10, 50), (50, 250), (50, LAST), (250, LAST)):
             if e0 != e1: test(f"{who} {x} above shuffled {e1} > {e0}", z(e1), z(e0))
 for x in V: test(f"agent > parasite {x} above shuffled, {LAST}", by("agent", LAST)[x] - by("agent", LAST)[x + "0"], by("parasite", LAST)[x] - by("parasite", LAST)[x + "0"])
-test(f"agent C6 against G6, {LAST}", by("agent", LAST).C6, by("agent", LAST).G6)
-touch = {"parasite": np.mean([(np.load(AN / f"emp/free_par/free_{s}_{LAST:06d}.npz")["e_free"] > 0).mean() for s in SEEDS]),
-         "agent": np.mean([(np.load(AN / f"emp/free_agent/free_{s}_{LAST:06d}.npz")["e_free"] > 0).mean() for s in SEEDS])}
+for x, y in (("C9", "G9"), ("C6", "G6")): test(f"agent {x} against {y}, {LAST}", by("agent", LAST)[x], by("agent", LAST)[y])
+touch = {"parasite": np.mean([(np.load(AN / f"emp/first_goal_par/free_{s}_{LAST:06d}.npz")["e_free"] > 0).mean() for s in SEEDS]),
+         "agent": np.mean([(np.load(AN / f"emp/first_goal_agent/free_{s}_{LAST:06d}.npz")["e_free"] > 0).mean() for s in SEEDS])}
 print("fraction of episodes with contact", {k: round(float(x), 3) for k, x in touch.items()})
+
+head("correspondence between visual groups and goal regions")
+m = pd.read_csv(OUT / "tables/cg_match.csv"); print(m.groupby(["who", "epoch"])[["ari", "rotated", "other"]].mean().round(3).to_string())
+for who in ("agent", "parasite"):
+    y = lambda e, k: m[(m.who == who) & (m.epoch == e)].set_index("seed")[k]
+    for e in upto(50, 250):
+        for k in ("rotated", "other"): test(f"{who} same replication > {k}, {e}", y(e, "ari"), y(e, k))
+    test(f"{who} same replication {LAST} > 50", y(LAST, "ari"), y(50, "ari"))
+
+head("variance between the policies")
+m = pd.read_csv(OUT / "tables/policy_variance.csv").set_index("seed")
+for k in ("weights", "final_position", "joints_test"): test(f"{k} agent > parasite, {LAST}", m[m.who == "agent"][k], m[m.who == "parasite"][k])
 
 head("goals imposed on the same object")
 G = pd.concat([pd.read_csv(AN / f"goals/res/{e:06d}_{TOP}_95.csv") for e in upto(50, 100, 250, 500)])

@@ -16,7 +16,7 @@ seqs = s["seqs"]
 
 
 def most_different_postures():
-    """Episode of the first (largest) of the six clusters of Fig S3e with the largest minimum distance between the final postures of its distinct goals."""
+    """Episode of the first (largest) of the six clusters of Fig S4e with the largest minimum distance between the final postures of its distinct goals."""
     cl = np.array(json.load(open(f"clusters_{DS}.json"))["cl"])
     ends = [[i for i in range(len(q)) if i == len(q) - 1 or q[i + 1] != q[i]] for q in seqs]
     has3 = [i for i, e in enumerate(ends) if len(e) >= 3]
@@ -33,7 +33,7 @@ def most_different_postures():
                 assert (np.round(g[:, 5:]).astype(int) @ [10, 1]).tolist() == seqs[i]
                 dist[i] = min(np.linalg.norm(a - b) for a, b in itertools.combinations(g[ends[i], :5], 2))
     best = max(sorted(dist), key=dist.get)
-    print("Fig S4: episode", best, "of", len(dist), "in the cluster, smallest distance", round(float(dist[best]), 2), "rad", {i: round(float(v), 2) for i, v in dist.items()})
+    print("Fig S5: episode", best, "of", len(dist), "in the cluster, smallest distance", round(float(dist[best]), 2), "rad", {i: round(float(v), 2) for i, v in dist.items()})
     return best
 
 

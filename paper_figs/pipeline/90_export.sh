@@ -6,7 +6,7 @@ set -e
 put(){ cp "$OUT/$1" "$DOCS/$2"; echo "$2"; }
 put fig3/final/fig3_v2.pdf plots/fig3_demo_episode.pdf
 put fig3/final/fig3_v2.png plots/fig3_demo_episode.png
-put fig4/fig4_col2_k6.png plots/fig4_policy_map.png
+for f in fig4_policy_map fig_policy_map_parasite; do put fig4/$f.png plots/$f.png; put fig4/$f.svg figures/$f.svg; done
 put fig5/fig_movement_types.png plots/fig_movement_types.png
 put fig6/fig7_former.png plots/fig7_former.png
 put emp/fig_empowerment.pdf plots/fig_empowerment.pdf

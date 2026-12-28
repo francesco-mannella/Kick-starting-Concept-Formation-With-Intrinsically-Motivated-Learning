@@ -1,8 +1,8 @@
 #!/bin/bash
-# Fig 7 (control over effects): I(C;E) and I(G;E) of the agent and the parasite from their free runs; missing runs are simulated, NPROC at a time
+# Fig 7 (control over effects): I(C;E) and I(G;E) of the agent and the parasite from their free runs, read during the first goal; missing runs are simulated, NPROC at a time
 source "$(dirname "$0")/config.sh"
 set -e
-FA=$AN/emp/free_agent; FP=$AN/emp/free_par
+FA=$AN/emp/first_goal_agent; FP=$AN/emp/first_goal_par
 EPOCHS="50 100 250 500 1000 1499"; EARLY="10 20 30 40"
 mkdir -p $FA $FP $OUT/emp
 for e in $EARLY; do for s in $(seed_list); do [ -f $EARLY_RUNS/parasite_$s/simulations/parasite_$s/storage/$(printf %06d $e)/weights-parasite.npy ] || { echo "no epoch $e checkpoint of seed $s in $EARLY_RUNS"; exit 1; }; done; done

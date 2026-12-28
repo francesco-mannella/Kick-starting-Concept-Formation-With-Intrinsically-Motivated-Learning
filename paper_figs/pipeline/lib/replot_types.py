@@ -10,7 +10,7 @@ data, out = np.load(sys.argv[1]), Path(sys.argv[2])
 joints, arm, tips, comp = data["joints"], data["arm"], data["tips"], data["comp"]
 low, high = data["low"], data["high"]
 per_cell = comp.sum() // 9
-t = np.arange(joints.shape[1]) + 50
+t = np.linspace(0, 1, joints.shape[1])
 JOINTS = [("#08306b", "-", "o"), ("#ff9d2e", "-", "s"), ("#1f8f3a", (0, (4, 1.5)), "^"),
           ("#d62728", (0, (1, 1)), "D"), ("#b497d6", "-", "v")]
 
@@ -25,10 +25,10 @@ for col in range(n):
     top, middle, bottom = axes[:, col]
     for j in range(joints.shape[2]):
         color, dash, marker = JOINTS[j]
-        top.plot(t, joints[col, :, j], color=color, ls=dash, lw=1.5, marker=marker, markevery=(4 + 5 * j, 28),
+        top.plot(t, joints[col, :, j], color=color, ls=dash, lw=1.5, marker=marker, markevery=(1 + j, 6),
                  ms=4.5, mec="white", mew=0.4, label=f"joint {j + 1}")
     top.set_ylim(-2.3, 2.3)
-    top.set_xticks([60, 100, 140])
+    top.set_xticks([0, 0.5, 1], ["0", ".5", "1"])
     top.set_title(f"type {col + 1}\n{comp[col].sum()} episodes", fontsize=11.5)
     for step, color in ((0, "0.75"), (1, "0.25")):
         pts = arm[col, step]

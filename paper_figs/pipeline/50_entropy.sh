@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fig S5 (type entropy)
+# Fig S6 (type entropy)
 source "$(dirname "$0")/config.sh"
 set -e
 mkdir -p $OUT/tables
