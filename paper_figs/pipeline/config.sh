@@ -11,7 +11,7 @@ SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
 export SEEDS=${SEEDS:-100-119}
 seed_list(){ local p; for p in ${SEEDS//,/ }; do seq ${p%-*} ${p#*-}; done; }
 AN=$STUDY/analyses
-# runs with checkpoints at epochs 10-40 (Fig 7); a sweep without them needs a rerun of its first 60 epochs
+# runs with checkpoints at epochs 10-40 (Fig 7): the sweep saves them (snapshot_every=10); older sweeps need a rerun of their first 60 epochs
 EARLY_RUNS=${EARLY_RUNS:-$SWEEP}
 OUT=$STUDY/rebuild
 PY=${PY:-$HOME/venv3/bin/python}

@@ -1923,7 +1923,9 @@ class Main:
 
         while epoch < self.params.epochs:
 
-            if epoch % self.params.epochs_to_test == 0 or epoch == self.params.epochs - 1:
+            snap = getattr(self.params, "snapshot_every", 0)
+            snapshot = snap and epoch % snap == 0 and not (epoch % self.params.epochs_to_test == 0 or epoch == self.params.epochs - 1)
+            if epoch % self.params.epochs_to_test == 0 or epoch == self.params.epochs - 1 or snapshot:
                 self.sm.update(epoch)
 
             self.reset_model_data(self.controller)
@@ -2424,6 +2426,11 @@ class Main:
                         },
                         step=epoch,
                     )
+
+            if snapshot:
+                np.save(self.sm.epoch_dir / "main.dump", [self], allow_pickle=True)
+                self.controller.save(epoch)
+                self.controller_par.save(epoch, tag="parasite")
 
             # PARASITE EVALUATION
             if (epoch % self.params.epochs_to_test == 0) or epoch == (

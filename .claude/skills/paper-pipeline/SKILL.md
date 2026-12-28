@@ -31,37 +31,40 @@ without adding up their memory limits.
 | step | makes | reads | recomputes when | time |
 |---|---|---|---|---|
 | `00_sweep.sh m1` on mind1, then `00_sweep.sh m2` on mind2 | runs, gains, sweep tables | nothing | always | about a day |
-| `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S2e, S3 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
+| `09_choose_demo.sh` | demo choice of Figs 3, 4, 5, S1, S3e, S4 (`rebuild/demo_choice/`) | `runs/sweep/analysis` | always; missing inputs only | minutes |
 | `10_demo_policymap.sh` | Figs 3, 4 | `runs/sweep`, demo choice | always | 1 min |
 | `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records`, demo choice | always | minutes |
 | `25_replays.sh` | nothing itself: the replays of 30, 40 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | about 1.5 h (empowerment of 3 seeds here) |
 | `26_emp_extra.sh` | nothing itself: empowerment chunks of the `EMP_EXTRA_HOSTS` seeds (davide 100-106, 110-116; cnr 107, 117, 118), sent from and copied back to mind2 | `runs/sweep` | missing chunks only | about 8-9 h, from the end of the active runs |
-| `30_learning.sh` | Figs 6, S1 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
-| `40_empowerment.sh` | Fig 7 | `analyses/emp/mind2/out2` | missing chunks only | 1-2 min; many hours from empty |
-| `50_entropy.sh` | Fig 8 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
+| `30_learning.sh` | Figs 6, S2 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
+| `40_empowerment.sh` | Fig 7 (I(C;E), I(G;E)) | `analyses/emp/mind2/out2`, `analyses/emp/free_agent`, `free_par`, checkpoints at epochs 10-40 (`EARLY_RUNS`) | missing chunks and free runs only | 5 min; many hours from empty |
+| `45_goals.sh` | Figs 8, S1 | `analyses/goals/out` (1200 files, 2.7 GB), checkpoints of agents and formers at 50-1499 | missing files only | 10 min; about 225 CPU-hours from empty |
+| `50_entropy.sh` | Fig S5 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
 | `60_early.sh` | Fig 9 | sweep tables | always | seconds |
 | `70_reset.sh` | Fig 10 | `analyses/reset/*` | trains only with `TRAIN=` | seconds; hours with training |
-| `80_supp.sh` | Figs S2, S3 | checkpoints, demo choice | always | 3 min |
+| `80_supp.sh` | Figs S3, S4 | checkpoints, demo choice | always | 3 min |
 | `report_numbers.sh` | values quoted in the text | all of the above | always | 10 s |
 | `DOCS=<checkout> 90_export.sh` | copies figures into the paper | `rebuild/` | always | seconds |
 
-Run 09-80 from `paper_figs/pipeline` on mind2. 70 needs 60; 30 comes before 80. In a new study 70 needs `TRAIN=100-119` the first time. Times are with cached results.
+Run 09-80 from `paper_figs/pipeline` on mind2. 70 needs 60; 30 comes before 80; 40 and 45 need the step 25/26 replays and the formers.
+Older sweeps have no checkpoints at epochs 10-40: rerun their first 60 epochs (same weights at 50) and run 40 with `EARLY_RUNS=<that rerun>`. In a new study 70 needs `TRAIN=100-119` the first time. Times are with cached results.
 Figs 4 and 5 come out at twice the pixel size of the files now in the paper.
 
 ## Checks
+- Figures depend on the matplotlib version: all machines have 3.11.0 (2026-12-23); same data with 3.10.9 give other pixels.
 - After each step: exit code 0, and compare the new figure in `rebuild/` with the one in the paper's `plots/`.
 - Before export: compare `report_numbers.sh` output with `main.tex` and `supplementary.tex` by hand.
 - The user cannot see images in the terminal: give a viewer, artifact or the path.
 - Export and any commit or push: ask first.
 
 ## Running the sweep again
-Settings: `OPTS` in `00_sweep.sh` (gray input, `predictor_dup_mean=True`, `decay=6.0`), seeds 100-119, 1500 epochs. Always a new `STUDY` folder.
+Settings: `OPTS` in `00_sweep.sh` (gray input, `predictor_dup_mean=True`, `decay=6.0`, `snapshot_every=10`: weights also every 10 epochs, without evaluation, for Fig 7), seeds 100-119, 1500 epochs. Always a new `STUDY` folder.
 The visual map learns only at match events, from the one frame that selected the goal (no switch; studies before this rule used all 25 frames).
 
 Whole pipeline, one call per machine (log `runs/all.log`, outputs `runs/all_<step>.out`); steps by hand as below.
 
     STUDY=$HOME/tmp/kss/<new> ./all.sh m1      # mind1: 00, reset training of its seeds, 25
-    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 26 in the background, 00, 09-20, reset training, 25, 30-60, 70, 80, numbers
+    STUDY=$HOME/tmp/kss/<new> ./all.sh m2      # mind2: 26 in the background, 00, 09-20, reset training, 25, 30-60, 70, 80, numbers, 45
 
 Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if the settings change.
 
@@ -75,7 +78,7 @@ Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if th
     ./25_replays.sh m2         # waits for mind1, copies its files, replays here what is missing
     ./10_demo_policymap.sh; ./20_types.sh; ./30_learning.sh; ./40_empowerment.sh; ./50_entropy.sh; ./60_early.sh
     TRAIN=100-119 ./70_reset.sh
-    ./80_supp.sh; ./report_numbers.sh
+    ./80_supp.sh; ./report_numbers.sh; ./45_goals.sh
 
 - `25_replays.sh` is optional: without it 30, 40 and 50 replay everything on mind2 (about 22 h for 20 seeds). It decides by file
   counts (per seed 21 event files, 24 empowerment chunks, 9 entropy records), logs in `runs/replays.log`, and stops if the two
@@ -87,16 +90,16 @@ Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if th
 - Viewers, artifacts and settings of the sweep: skill `yoked-control`.
 
 ## Hand choices
-- Demo: 09 takes the eligible replication with the highest policy-map silhouette, then its candidate with the highest score
+- Demo: 09 keeps segments with at most 7 policy regions and ranks them by pursuit score, then policy-map silhouette
   (rule of the Supplement), and writes it to `rebuild/demo_choice/demo_choice.env`, which 10, 20 and 80 read; edit the file, or export
   `DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL`, to use another. Redo the choice for every new sweep.
-- Fig S3: `demo_gray.py` takes, in the last cluster of Fig S2e, the episode whose final postures differ most; to fix another one add `S3_EP=<n>` to the same file.
+- Fig S4: `demo_gray.py` takes, in the first (largest) cluster of Fig S3e, the episode whose final postures differ most; to fix another one add `S3_EP=<n>` to the same file.
 - Old study `gray_combined`: `DEMO_SEED=118 DEMO_ENV_SEED=307 DEMO_EPISODE=8 DEMO_GOAL=3 S3_EP=50`.
 - Fig 4: 6 groups, colour variant 2. Fig 5: 8 types.
 
 ## Replications and seeds
 `SEEDS` (default `100-119`; lists such as `100-109,115-119` also work) sets the replications used by steps 09-80 and
-`report_numbers.sh`. Fig 3, Fig 5 and Figs S2e, S3 show the replication of the demo choice.
+`report_numbers.sh`. Figs 3, 5, S1, S3e and S4 show the replication of the demo choice.
 
 ## Adding replications to a finished study
 Only for runs of the same code and settings. Train the new seeds in their own `STUDY` (with `SEEDS_MAIN`, `SEEDS_PEER`), then:
