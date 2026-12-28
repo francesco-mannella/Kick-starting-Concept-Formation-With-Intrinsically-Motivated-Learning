@@ -22,10 +22,6 @@ need_demo(){ : "${DEMO_SEED:?run 09_choose_demo.sh, or export the demo choice}";
 MAIN_HOST=mind2
 PEER_HOST=mind1
 EXTRA_HOST=davide
-# empowerment replays (step 40) sent from MAIN_HOST to other machines by 26_emp_extra.sh, as host:seeds:processes; empty: none.
-# They start when the active runs end, while mind1 and mind2 train the formers; cnr (server) is a desktop, so few processes
-EMP_EXTRA_HOSTS=${EMP_EXTRA_HOSTS-davide:100-106,110-116:14 cnr:107,117,118:4}
-EMP_EXTRA=$(for h in $EMP_EXTRA_HOSTS; do h=${h#*:}; echo ${h%:*}; done | paste -sd,)
 # goal replays (step 45) shared by MAIN_HOST (NPROC processes) with these machines, as host:processes; empty: MAIN_HOST only
 GOAL_HOSTS=${GOAL_HOSTS-$PEER_HOST:12 $EXTRA_HOST:14}
 # relative to the peer's home

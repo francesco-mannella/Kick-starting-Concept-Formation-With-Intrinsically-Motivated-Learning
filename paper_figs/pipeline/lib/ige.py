@@ -12,10 +12,8 @@ mi = lambda x, *c: H(x) + H(*c) - H(x, *c)
 
 
 def agent(s, e):
-    if e < 50:
-        f = np.load(AN / f"emp/free_agent/free_{s}_{e:06d}.npz"); return f["node0"], f["e_free"].astype(int), f["p_free"].astype(float)
-    zs = [np.load(f) for f in sorted((AN / "emp/mind2/out2").glob(f"emp2_{s}_{e:06d}_*.npz"))]; q = np.argsort(np.concatenate([z["idx"] for z in zs])); c = lambda k: np.concatenate([z[k] for z in zs])[q]
-    return c("node0"), c("e_free").astype(int), c("p_free").astype(float)
+    f = np.load(AN / f"emp/free_agent/free_{s}_{e:06d}.npz")
+    return f["node0"], f["e_free"].astype(int), f["p_free"].astype(float)
 
 
 def par(s, e):

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Whole pipeline, one call per machine: PEER with "all.sh m1", then MAIN with "all.sh m2" (which also drives the EMP_EXTRA_HOSTS). Log: runs/all.log
+# Whole pipeline, one call per machine: PEER with "all.sh m1", then MAIN with "all.sh m2". Log: runs/all.log
 ROLE=${1:?m1 or m2}
 source "$(dirname "$0")/config.sh"
 L=$STUDY/runs/all.log; mkdir -p $STUDY/runs
@@ -17,10 +17,8 @@ if [ $ROLE = m1 ]; then
 fi
 
 M start
-bash $PIPE/26_emp_extra.sh > $STUDY/runs/all_26.out 2>&1 &
 step 00 bash $PIPE/00_sweep.sh m2 || exit 1
 step 09 bash $PIPE/09_choose_demo.sh && { step 10 bash $PIPE/10_demo_policymap.sh; step 20 bash $PIPE/20_types.sh; }
-# reset training first: the last check of 25 waits for the empowerment on the other hosts
 step 70train bash $PIPE/lib/reset_train.sh $SEEDS_MAIN $AN/reset/s$SEEDS_MAIN
 step 25 bash $PIPE/25_replays.sh m2 || exit 1
 for s in 30_learning 40_empowerment 50_entropy 60_early; do step ${s%%_*} bash $PIPE/$s.sh; done
@@ -32,4 +30,5 @@ step 70 bash $PIPE/70_reset.sh
 step 80 bash $PIPE/80_supp.sh
 step report bash $PIPE/report_numbers.sh
 step 45 bash $PIPE/45_goals.sh
+step numbers bash $PIPE/47_paper_numbers.sh
 M "ALL DONE"

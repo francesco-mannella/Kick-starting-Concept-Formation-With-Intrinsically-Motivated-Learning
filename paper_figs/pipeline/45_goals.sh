@@ -24,9 +24,12 @@ if [ -n "$jobs" ]; then
   echo "$jobs" | capped ${MEM:-40G} xargs -P ${NPROC:-12} -L1 sh -c "$PY -W ignore goals2.py \$0 \$1 \$2 \$3 4 > $G/log/\$0_\$1_\$2_\$3.out 2>&1"
 fi
 [ -z "$REPLAY_ONLY" ] || exit 0
-for e in $EPOCHS; do $PY goals_analyse.py $e agent,parasite,former ${NPROC:-12}; done
+# a table newer than every replay of its epoch is kept: table <epoch> <top> <pct>
+table(){ local f=$G/res/$(printf %06d_%s_%s.csv $1 $2 $3)
+  [ -f $f ] && [ -z "$(find $G/out/ -name "*_$(printf %06d $1)_*.npz" -newer $f -print -quit)" ] || TOP=$2 PCT=$3 $PY goals_analyse.py $1 agent,parasite,former ${NPROC:-12}; }
+for e in $EPOCHS; do table $e 10 95; done
 # Supplement table: other TOP and PCT at epoch 1499
-for v in "5 95" "20 95" "10 80" "10 99"; do TOP=${v% *} PCT=${v#* } $PY goals_analyse.py 1499 agent,parasite,former ${NPROC:-12}; done
+for v in "5 95" "20 95" "10 80" "10 99"; do table 1499 $v; done
 $PY fig_goals.py $OUT/goals
 $PY -W ignore goal_map_data.py
 $PY fig_goal_map.py
