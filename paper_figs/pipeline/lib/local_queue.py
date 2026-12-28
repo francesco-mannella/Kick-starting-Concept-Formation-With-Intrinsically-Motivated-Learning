@@ -36,6 +36,8 @@ def launch(root, s, stage, epochs):
 
 
 def build():
+    if os.environ["PART"] == "mind2" and os.environ.get("SKIP"):
+        job("davide", ["bash", LIB / "fetch_davide.sh"], gb=.1)
     for s in SEEDS:
         job(f"parasite_{s}", launch(SWEEP, s, "parasite", EPOCHS), out=[st("parasite", s, LAST) / "main.dump.npy"])
     for s in SEEDS:
@@ -123,6 +125,8 @@ def main():
     only = os.environ.get("ONLY")
     if only:
         jobs[:] = [j for j in jobs if re.match(only, j["name"])]
+    if os.environ.get("SKIP"):
+        jobs[:] = [j for j in jobs if not re.match(os.environ["SKIP"], j["name"])]
     names = {j["name"] for j in jobs}; assert len(names) == len(jobs)
     Q.mkdir(parents=True, exist_ok=True)
     for r in [SWEEP] + [RESET / a for a in ("ctrl", *ARMS)]:
