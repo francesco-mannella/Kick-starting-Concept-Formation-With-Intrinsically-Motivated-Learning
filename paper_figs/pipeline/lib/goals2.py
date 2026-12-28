@@ -1,4 +1,4 @@
-import contextlib, io, os, sys, time
+import contextlib, io, os, pickle, sys, time, traceback
 from pathlib import Path
 import numpy as np
 import behaviour_affordance as ba
@@ -49,6 +49,49 @@ def effect(touch):
     return np.where(grasp, 3, np.where(tip, 2, np.where(any_.any(1), 1, 0))).astype(np.int8)
 
 
+def held(ds, nodes):
+    """Movement, effect, event step and rank of the episodes ds (one batch) with each goal held: the steps before the goal choice run once, then one forked process per goal."""
+    res, child = [], []
+
+    def choose(self, *x):
+        if x[-1] != on or child:
+            return mod.choose(self, *x)
+        for nd in nodes:
+            rd, wr = os.pipe()
+            pid = os.fork()
+            if pid == 0:
+                child.extend((nd, wr))
+                mod.FORCE.update(nodes=np.full(len(ds), nd), pos=0, t0=on)
+                return mod.choose(self, *x)
+            os.close(wr)
+            with os.fdopen(rd, "rb") as f:
+                data = f.read()
+            assert os.waitpid(pid, 0)[1] == 0, f"goal {nd} failed"
+            res.append(pickle.loads(data))
+        raise StopIteration
+
+    main.episode_dataset, par.cum_match_stop_th = ds, 1e9
+    m.SMController.choose_policy = choose
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            r = ba.run(main, a.state, controller=c)
+        nd, wr = child
+        assert (np.round(r["goal_xy"][:, on]).astype(int) @ [10, 1] == nd).all()
+        with os.fdopen(wr, "wb") as f:
+            pickle.dump((r["joints"][:, on - 1:on + W].astype(np.float32), effect(r["touch"]), *score(r)), f)
+        os._exit(0)
+    except StopIteration:
+        return res
+    except BaseException:
+        if child:
+            traceback.print_exc()
+            sys.stderr.flush()
+            os._exit(1)
+        raise
+    finally:
+        m.SMController.choose_policy, par.cum_match_stop_th = mod.choose, stop
+
+
 full = a.ds
 obj = np.unique([f"{x}_{y:.3f}" for x, y in zip(full.context, np.round(full.rot0 / (np.pi / 8)))], return_inverse=True)[1]
 idx = np.concatenate([np.where(obj == o)[0][:10] for o in range(9)])
@@ -75,12 +118,9 @@ if check:
 
 free = run(full)[0] if chunk == 0 else np.zeros(0, int)
 nodes = np.arange(100)[chunk::nchunks]
-J, E, T, R = [], [], [], []
-for nd in nodes:
-    _, r = run(sub, np.full(90, nd), True)
-    t, k = score(r)
-    J.append(r["joints"][:, on - 1:on + W].astype(np.float32)); E.append(effect(r["touch"])); T.append(t); R.append(k)
+batches = [held(sub.iloc[i:i + par.batch_size].reset_index(drop=True), nodes) for i in range(0, len(sub), par.batch_size)]
+J, E, T, R = (np.concatenate([[g[k] for g in b] for b in batches], 1) for k in range(4))
 tmp = out.with_name("tmp_" + out.name)
-np.savez_compressed(tmp, nodes=nodes, J=np.array(J), E=np.array(E), T=np.array(T), R=np.array(R), free=free, obj_full=obj, idx=idx)
+np.savez_compressed(tmp, nodes=nodes, J=J, E=E, T=T, R=R, free=free, obj_full=obj, idx=idx)
 tmp.rename(out)
 print("GOALS DONE", len(nodes), "nodes", round(time.time() - t0), "s", flush=True)

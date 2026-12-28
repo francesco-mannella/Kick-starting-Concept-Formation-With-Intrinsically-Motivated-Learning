@@ -1,17 +1,25 @@
 #!/bin/bash
-# Fig 8 (each goal imposed on 90 object copies; agent, parasite, former parasite) and Fig S1 (goal map of the demo seed); missing runs are simulated, NPROC at a time
+# Fig 8 (each goal imposed on 90 object copies; agent, parasite, former parasite) and Fig S1 (goal map of the demo seed); missing runs are simulated, NPROC at a time here and on the GOAL_HOSTS; REPLAY_ONLY: only the simulations, here (of JOBS, lines "group seed epoch chunk", if given)
 source "$(dirname "$0")/config.sh"
 set -e
-need_demo
+[ -n "$REPLAY_ONLY" ] || need_demo
 G=$AN/goals; EPOCHS="50 100 250 500 1499"
 mkdir -p $G/out $G/log $G/ckpt/former $OUT/goals
+# several calls can run at the same time, so an existing link is left alone
+link(){ [ -L $2 ] || ln -sn $1 $2 2>/dev/null || [ -L $2 ]; }
 # checkpoints as goals2.py reads them: parasite/ is the sweep, former/parasite_<seed> the runs of former_<seed>
-ln -sfn $SWEEP $G/ckpt/parasite
-for s in $(seed_list); do mkdir -p $G/ckpt/former/parasite_$s/simulations; ln -sfn $SWEEP/former_$s/simulations/former_$s $G/ckpt/former/parasite_$s/simulations/parasite_$s; done
+link $SWEEP $G/ckpt/parasite
+for s in $(seed_list); do mkdir -p $G/ckpt/former/parasite_$s/simulations; link $SWEEP/former_$s/simulations/former_$s $G/ckpt/former/parasite_$s/simulations/parasite_$s; done
 export S=$G CKPT=$G/ckpt
 cd $PIPE/lib
-jobs=$(for c in 0 1 2 3; do for e in $EPOCHS; do for s in $(seed_list); do for g in agent parasite former; do
-  [ -f $G/out/$(printf %s_%d_%06d_%d.npz $g $s $e $c) ] || echo "$g $s $e $c"; done; done; done; done)
+missing(){ for c in 0 1 2 3; do for e in $EPOCHS; do for s in $(seed_list); do for g in agent parasite former; do
+  [ -f $G/out/$(printf %s_%d_%06d_%d.npz $g $s $e $c) ] || echo "$g $s $e $c"; done; done; done; done; }
+jobs=${JOBS:-$(missing)}
+if [ -n "$jobs" ] && [ -n "$GOAL_HOSTS" ] && [ -z "$REPLAY_ONLY" ]; then
+  # what the other machines could not do is simulated below
+  echo "$jobs" | $PY goals_split.py "$MAIN_HOST:${NPROC:-12} $GOAL_HOSTS" || echo "goals_split.py exit $?, the rest runs here"
+  jobs=$(missing)
+fi
 if [ -n "$jobs" ]; then
   echo "$jobs" | capped ${MEM:-40G} xargs -P ${NPROC:-12} -L1 sh -c "$PY -W ignore goals2.py \$0 \$1 \$2 \$3 4 > $G/log/\$0_\$1_\$2_\$3.out 2>&1"
 fi
