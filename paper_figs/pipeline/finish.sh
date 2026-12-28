@@ -1,0 +1,56 @@
+#!/bin/bash
+# MAIN_HOST, started with the queues of machine.sh: copies the results of PEER_HOST and EXTRA_HOST while they run, joins the databases when the three queues are done, then all the figures and numbers.
+# Log runs/finish.log. Each finished step leaves runs/f/<step>.ok; the same command goes on from there.
+source "$(dirname "$0")/config.sh"
+F=$STUDY/runs/f; mkdir -p $F $OUT/tables; export NPROC=${NPROC:-12}
+M(){ echo "$(date '+%F %T') $*" >> $STUDY/runs/finish.log; }
+R="ssh -n $SSHO"; PEERS="$PEER_HOST $EXTRA_HOST"
+state(){ if [ $1 = $MAIN_HOST ]; then tail -n 1 $STUDY/runs/queue.log; else $R $1 "tail -n 1 $PEER_STUDY/runs/queue.log" 2>/dev/null; fi; }
+pull(){ rsync -a -e "ssh $SSHO" --exclude 'runs.db*' --exclude 'runs_media' --exclude 'launch*' --exclude 'progress*' $1:$PEER_STUDY/runs/sweep/ $SWEEP/ &&
+  rsync -a -e "ssh $SSHO" --exclude 'reset' --exclude 'ckpt' --exclude 'log' --exclude 'tmp_*' $1:$PEER_STUDY/analyses/ $AN/; }
+step(){ # step NAME command...: runs once
+  local n=$1; shift; [ ! -f $F/$n.ok ] || return 0
+  M "$n start"; "$@" > $F/$n.out 2>&1; local rc=$?
+  [ $rc = 0 ] && touch $F/$n.ok; M "$n exit $rc"; return $rc; }
+backup(){ # copies a peer database as one consistent file
+  local h=$1 rel=$2 to=$3
+  ssh -n $SSHO $h "cd $PEER_STUDY && python3 -c \"import sqlite3; d=sqlite3.connect('runs/copy.db'); sqlite3.connect('$rel').backup(d); d.close()\"" && rsync -a -e "ssh $SSHO" $h:$PEER_STUDY/runs/copy.db $to; }
+merge(){ local h a st
+  for h in $PEERS; do st=$STUDY/runs/stage_$h; mkdir -p $st
+    pull $h && backup $h runs/sweep/runs.db $st/runs.db && rsync -a -e "ssh $SSHO" $h:$PEER_STUDY/runs/sweep/runs_media $st/ && $PY $PIPE/lib/merge_roots.py $SWEEP $st || return 1
+    for a in pol comp polcomp sens; do mkdir -p $AN/reset/$h/$a; backup $h analyses/reset/$h/$a/runs.db $AN/reset/$h/$a/runs.db || return 1; done
+  done; }
+counts(){ local bad=0 n; chk(){ [ "$2" -ge "$3" ] && echo "$1 $2" || { echo "MISSING $1: $2 of $3"; bad=1; }; }
+  chk active $(ls -d $SWEEP/parasite_*/simulations/*/storage/001499 | wc -l) 20; chk former $(ls -d $SWEEP/former_*/simulations/*/storage/001499 | wc -l) 20
+  chk events $(ls $SWEEP/analysis/events_lost/*.json | wc -l) 420; chk entropy $(ls $AN/ent/mind2/rec_gray/*[0-9].npz | wc -l) 180
+  chk goals $(ls $AN/goals/out/*.npz | grep -vc tmp) 1200; chk free $(ls $AN/emp/first_goal_*/free_*.npz | wc -l) 400
+  chk tables $(ls $AN/goals/res_seed/*/*.csv | wc -l) 180
+  chk runs $($PY -c "import sqlite3; print(sqlite3.connect('$SWEEP/runs.db').execute('select count(distinct name) from runs').fetchone()[0])") 40
+  return $bad; }
+if [ ! -f $F/merge.ok ]; then
+  M "start $(git -C $CODE describe --always --dirty)"
+  while :; do
+    n=0; for h in $MAIN_HOST $PEERS; do s=$(state $h); case $s in *"ALL DONE"*) n=$((n+1));; *"ENDED"*) M "$h: $s"; n=$((n+1));; esac; done
+    [ $n -lt 3 ] || break
+    # the user's desktop: half of the cores from 8 in the morning
+    if [ $(date +%-H) -ge 8 ] && [ $(date +%-H) -lt 18 ] && [ ! -f $STUDY/runs/slots ]; then echo 8 > $STUDY/runs/slots; M "slots 8"; fi
+    for h in $PEERS; do pull $h >> $F/pull.out 2>&1 || M "pull $h incomplete"; done
+    sleep 300
+  done
+fi
+step merge merge || exit 1
+step counts counts || exit 1
+cd $CODE/src
+step fig567 $PY plot_fig567.py --db $SWEEP/runs.db --out $SWEEP/figures || exit 1
+step early $PY plot_early_learning.py --db $SWEEP/runs.db --out $SWEEP/figures || exit 1
+step join $PY $PIPE/lib/goals_join.py || exit 1
+step 09 bash $PIPE/09_choose_demo.sh
+s(){ step $1 bash $PIPE/$1_*.sh; }
+demo(){ [ -f $OUT/demo_choice/demo_choice.env ]; }
+if demo; then (s 10; s 20) & fi
+s 30 &
+(NPROC=5; s 40; s 50) & wait
+s 60; s 70
+if demo; then NPROC=4 s 80; s 45; else M "no demo episode: 10, 20, 45 and 80 not run"; fi
+s 47
+M "FINISHED: $(ls $F/*.ok | wc -l) steps ok"

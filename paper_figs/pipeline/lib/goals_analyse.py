@@ -7,6 +7,7 @@ from scipy.stats import wilcoxon
 from config import AN, SEEDS
 
 S = AN / "goals"; EPOCH = int(sys.argv[1]); TOP = int(os.environ.get("TOP", 10)); PCT = float(os.environ.get("PCT", 95)); NPERM = 50
+RES = Path(os.environ.get("RES", S / "res"))
 
 
 def load(g, s):
@@ -87,4 +88,4 @@ if __name__ == "__main__":
     groups = sys.argv[2].split(",")
     with ProcessPoolExecutor(int(sys.argv[3])) as p:
         R = pd.DataFrame(list(p.map(job, [(g, s) for g in groups for s in SEEDS])))
-    (S / "res").mkdir(exist_ok=True); R.insert(0, "epoch", EPOCH); R.to_csv(S / "res" / f"{EPOCH:06d}_{TOP}_{PCT:g}.csv", index=False); print(EPOCH, TOP, PCT, len(R), flush=True)
+    RES.mkdir(parents=True, exist_ok=True); R.insert(0, "epoch", EPOCH); R.to_csv(RES / f"{EPOCH:06d}_{TOP}_{PCT:g}.csv", index=False); print(EPOCH, TOP, PCT, len(R), flush=True)

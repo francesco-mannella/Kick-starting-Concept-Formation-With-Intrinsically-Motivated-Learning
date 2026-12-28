@@ -72,6 +72,11 @@ def build():
                 for c in range(4) if not SMOKE else (0,):
                     job(f"goals_{g}_{s}_{e}_{c}", ["bash", PIPE / "45_goals.sh"], [f"{'former' if g == 'former' else 'parasite'}_{s}"],
                         [AN / f"goals/out/{g}_{s}_{e:06d}_{c}.npz"], gb=2, SEEDS=s, REPLAY_ONLY=1, NPROC=1, NOCAP=1, JOBS=f"{g} {s} {e} {c}")
+    # tables of step 45, one per replication (its random numbers depend on the seed only), joined by goals_join.py
+    for e, top, pct in [(e, 10, 95) for e in (1499, 500, 250, 100, 50)] + [(1499, 5, 95), (1499, 20, 95), (1499, 10, 80), (1499, 10, 99)] if not SMOKE else ():
+        for s in SEEDS:
+            job(f"gtable_{s}_{e}_{top}_{pct}", [PY, LIB / "goals_analyse.py", e, "agent,parasite,former", 1], [f"goals_{g}_{s}_{e}_{c}" for g in ("agent", "parasite", "former") for c in range(4)],
+                [AN / f"goals/res_seed/{s}/{e:06d}_{top}_{pct}.csv"], SEEDS=s, TOP=top, PCT=pct, RES=AN / f"goals/res_seed/{s}")
 
 
 def log(*m):
