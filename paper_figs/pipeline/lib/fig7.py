@@ -30,7 +30,7 @@ for j, v in enumerate(("C9", "G9")):
         ticks.append((pos, who))
     ax.text(2.4 * j + 0.5, -0.12, NAME[v], ha="center", va="top", fontsize=16, fontweight="bold", transform=ax.get_xaxis_transform())
 ax.set_xticks([t for t, _ in ticks]); ax.set_xticklabels([l for _, l in ticks])
-ax.set_xlim(-0.7, 4.1); ax.set_ylim(0, max(2.6, 1.1 * d.HE.max())); ax.set_ylabel("bits")
+ax.set_xlim(-0.7, 4.1); ax.set_ylim(0, max(2.6, 1.15 * d.groupby("who").HE.mean().max(), 1.05 * d[["C9", "G9"]].max().max())); ax.set_ylabel("bits")
 ax.set_title("a  Epoch 1499", loc="left", fontsize=20)
 
 q = p[p.epoch <= 500]
