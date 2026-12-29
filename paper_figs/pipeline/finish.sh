@@ -1,5 +1,5 @@
 #!/bin/bash
-# MAIN_HOST, started with the queues of machine.sh: copies the results of PEER_HOST and EXTRA_HOST while they run, joins the databases when the three queues are done, then all the figures and numbers.
+# MAIN_HOST, started with the queues of machine.sh: copies the results of PEER_HOST and EXTRA_HOST while they run. Order: policy maps, demos and lab data as soon as the agents are trained; then each figure as soon as its own data are complete, cheapest first; Fig 8 and the numbers when the queues are done.
 # Log runs/finish.log. Each finished step leaves runs/f/<step>.ok; the same command goes on from there.
 source "$(dirname "$0")/config.sh"
 F=$STUDY/runs/f; mkdir -p $F $OUT/tables; export NPROC=${NPROC:-12}
@@ -27,8 +27,22 @@ counts(){ local bad=0 n; chk(){ [ "$2" -ge "$3" ] && echo "$1 $2" || { echo "MIS
   chk tables $(ls $AN/goals/res_seed/*/*.csv | wc -l) 180
   chk runs $($PY -c "import sqlite3; print(sqlite3.connect('$SWEEP/runs.db').execute('select count(distinct name) from runs').fetchone()[0])") 40
   return $bad; }
-if [ ! -f $F/merge.ok ]; then
-  M "start $(git -C $CODE describe --always --dirty)"
+# number of finished jobs whose names match, on the three machines
+oks(){ local h; { ls $STUDY/runs/q; for h in $PEERS; do $R $h "ls $PEER_STUDY/runs/q"; done; } 2>/dev/null | grep -cE "^($1)\.ok$"; }
+# until N jobs are finished, or the queues have ended without them
+ready(){ until [ "$(oks "$1")" -ge $2 ] || [ -f $F/queues.end ]; do sleep 60; done; for h in $PEERS; do pull $h >> $F/pull.out 2>&1 || return 1; done; }
+db(){ local h a st
+  for h in $PEERS; do st=$STUDY/runs/stage_$h; mkdir -p $st
+    backup $h runs/sweep/runs.db $st/runs.db && rsync -a -e "ssh $SSHO" $h:$PEER_STUDY/runs/sweep/runs_media $st/ && $PY $PIPE/lib/merge_roots.py $SWEEP $st || return 1
+    for a in pol comp polcomp sens; do mkdir -p $AN/reset/$h/$a; backup $h analyses/reset/$h/$a/runs.db $AN/reset/$h/$a/runs.db || return 1; done
+  done; }
+maps(){ local s c n=0; mkdir -p $SWEEP/figures
+  for s in $(seed_list); do c=$SWEEP/parasite_$s/simulations/parasite_$s/storage/001499
+    nice $PY $CODE/src/policy_map_glyphs.py $c --out $SWEEP/analysis/policy_maps/seed_$s && cp $SWEEP/analysis/policy_maps/seed_$s/policy_map.png $SWEEP/figures/policy_map_seed_$s.png &&
+      nice $PY $CODE/src/plot_policy_weights.py $c --out $SWEEP/figures/policy_weights_seed_$s.png --title "seed $s, agent, epoch 1499" || return 1; done; }
+demos(){ mkdir -p $OUT/demos; capped 8G $PY $PIPE/lib/render_demos.py $SWEEP/analysis/demos_work $OUT/demos $SWEEP/figures $SEEDS; }
+lab(){ capped 10G $PY $CODE/src/lab_export.py --root $SWEEP --seeds $SEEDS --epoch 1499 --out $OUT/lab --id $ID --name $ID --parallel 2; }
+queues(){ local n h s
   while :; do
     n=0; for h in $MAIN_HOST $PEERS; do s=$(state $h); case $s in *"ALL DONE"*) n=$((n+1));; *"ENDED"*) M "$h: $s"; n=$((n+1));; esac; done
     [ $n -lt 3 ] || break
@@ -36,21 +50,23 @@ if [ ! -f $F/merge.ok ]; then
     if [ $(date +%-H) -ge 8 ] && [ $(date +%-H) -lt 18 ] && [ ! -f $STUDY/runs/slots ]; then echo 8 > $STUDY/runs/slots; M "slots 8"; fi
     for h in $PEERS; do pull $h >> $F/pull.out 2>&1 || M "pull $h incomplete"; done
     sleep 300
-  done
-fi
-step merge merge || exit 1
-step counts counts || exit 1
-cd $CODE/src
-step fig567 $PY plot_fig567.py --db $SWEEP/runs.db --out $SWEEP/figures || exit 1
-step early $PY plot_early_learning.py --db $SWEEP/runs.db --out $SWEEP/figures || exit 1
-step join $PY $PIPE/lib/goals_join.py || exit 1
-step 09 bash $PIPE/09_choose_demo.sh
+  done; touch $F/queues.end; }
 s(){ step $1 bash $PIPE/$1_*.sh; }
 demo(){ [ -f $OUT/demo_choice/demo_choice.env ]; }
-if demo; then (s 10; s 20) & fi
-s 30 &
-(NPROC=5; s 40; s 50) & wait
-s 60; s 70
-if demo; then NPROC=4 s 80; s 45; else M "no demo episode: 10, 20, 45 and 80 not run"; fi
+M "start $(git -C $CODE describe --always --dirty)"; rm -f $F/queues.end
+cd $CODE/src
+( ready 'parasite_[0-9]+' 20; step maps maps; ready '(demos|aff|r5s5)_[0-9]+' 60; step demos demos; step 09 bash $PIPE/09_choose_demo.sh
+  if demo; then s 10; s 20; else M "no demo episode: 10, 20, 45 and 80 not run"; fi
+  step lab lab; if demo; then NPROC=2 s 80; fi ) &
+( ready '(gain|early|reset)_[a-z]+_[0-9]+' 240; step db db && step fig567 $PY plot_fig567.py --db $SWEEP/runs.db --out $SWEEP/figures && step early $PY plot_early_learning.py --db $SWEEP/runs.db --out $SWEEP/figures && { s 60; s 70; }
+  ready 'free_[a-z]+_[0-9]+' 40; NPROC=4 s 40
+  ready 'ent_[0-9]+' 20; NPROC=4 s 50
+  ready 'events_[0-9]+' 20; s 30 ) &
+queues
+step merge merge || exit 1
+step counts counts || exit 1
+step join $PY $PIPE/lib/goals_join.py || exit 1
+wait
+if demo; then s 45; fi
 s 47
 M "FINISHED: $(ls $F/*.ok | wc -l) steps ok"
