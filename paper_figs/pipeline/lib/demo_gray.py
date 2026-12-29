@@ -17,9 +17,9 @@ seqs = s["seqs"]
 
 
 def most_different_postures():
-    """Episode of the third group of the chains figure (same goal regions in the same order) with the largest minimum distance between the final postures of its distinct goals."""
+    """Episode of the second group of the chains figure (same goal regions in the same order) with the second largest minimum distance between the final postures of its distinct goals."""
     ends = [[i for i in range(len(q)) if i == len(q) - 1 or q[i + 1] != q[i]] for q in seqs]
-    path, eps = groups(seqs, s["G"])[2]
+    path, eps = groups(seqs, s["G"])[1]
     dist = {}
     for r in sorted({i % 20 for i in eps}):
         tr = emp2.Agent(SWEEP, DS, 1499, r, 20, 200).run(raw=True)
@@ -29,7 +29,7 @@ def most_different_postures():
                 g = e.groupby("goal_id", sort=True)[emp2.D + ["prototype_x", "prototype_y"]].last().values
                 assert (np.round(g[:, 5:]).astype(int) @ [10, 1]).tolist() == seqs[i]
                 dist[i] = min(np.linalg.norm(a - b) for a, b in itertools.combinations(g[ends[i], :5], 2))
-    best = max(sorted(dist), key=dist.get)
+    best = sorted(dist, key=dist.get)[-2]
     print("example: episode", best, "of", len(dist), "in the group", path, "smallest distance", round(float(dist[best]), 2), "rad", {i: round(float(v), 2) for i, v in dist.items()})
     return best
 
