@@ -64,8 +64,8 @@ def build():
     free = (10, 20, 30, 40, 50, 100, 250, 500, 1000, 1499) if not SMOKE else (10, LAST)
     for s in SEEDS:
         for who, d in (("agent", "first_goal_agent"), ("par", "first_goal_par")):
-            files = [AN / f"emp/{d}/free_{s}_{e:06d}.npz" for e in free]
-            job(f"free_{who}_{s}", ["bash", "-ec", "; ".join(f"[ -f {f} ] || {PY} {LIB}/free_{who}.py {SWEEP} {s} {e} {AN}/emp/{d}" for f, e in zip(files, free))], [f"parasite_{s}"], files)
+            files = [AN / f"emp/{d}/{k}_{s}_{e:06d}.npz" for k in ("free", "touch") for e in free]
+            job(f"free_{who}_{s}", ["bash", "-ec", "; ".join(f"[ -f {f} ] && [ -f {t} ] || {PY} {LIB}/free_{who}.py {SWEEP} {s} {e} {AN}/emp/{d}" for f, t, e in zip(files, files[len(free):], free))], [f"parasite_{s}"], files)
         if not SMOKE:
             ev = A / "events_lost"
             job(f"events_{s}", [PY, LIB / "events_run.py"], [f"parasite_{s}", f"former_{s}"],

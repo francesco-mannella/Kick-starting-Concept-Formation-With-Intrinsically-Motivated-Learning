@@ -38,7 +38,7 @@ mind2 and copies the results back, log `runs/goals_split.log`. `GOAL_HOSTS=` kee
 | `20_types.sh` | Fig 5 | `runs/sweep/analysis/aff_records` (its `event_t` ends the first goal), demo choice | always | minutes |
 | `25_replays.sh` | nothing itself: the replays of 30 and 50, split over mind1 and mind2, run at the same time | `runs/sweep` | missing files only | not timed without the empowerment replays |
 | `30_learning.sh` | Figs 6, S3 | checkpoints, `analysis/events_lost` | replays only if a seed has not 21 results | 1-2 min; hours with replays |
-| `40_empowerment.sh` | Fig 7 (I(C;E), I(G;E)) | `analyses/emp/first_goal_agent`, `first_goal_par`, checkpoints at epochs 10-40 (`EARLY_RUNS`) | missing free runs only | 1 min; about 30 min from empty (400 runs, 12 at a time) |
+| `40_empowerment.sh` | Fig 7 (I(C;E), I(G;E)), table of the control over the object | `analyses/emp/first_goal_agent`, `first_goal_par`, checkpoints at epochs 10-40 (`EARLY_RUNS`) | missing free runs only | 1 min; about 30 min from empty (400 runs, 12 at a time) |
 | `45_goals.sh` | Figs 8, S2 | `analyses/goals/out` (1200 files, 2.7 GB), checkpoints of agents and formers at 50-1499 | missing replays only; a table only if a replay of its epoch is newer (delete `analyses/goals/res` after a change of `goals_analyse.py`) | 10 min; about 225 CPU-hours from empty |
 | `50_entropy.sh` | Fig S6 | `analyses/ent/mind2/rec_gray` | missing records only | 1 min; tens of minutes from empty |
 | `60_early.sh` | Fig 9 | sweep tables | always | seconds |
@@ -99,6 +99,8 @@ Set `ID` (default in `config.sh`), and `NAME` and `DESC` in `00_sweep.sh`, if th
 - Old study `gray_combined`: `DEMO_SEED=118 DEMO_ENV_SEED=307 DEMO_EPISODE=8 DEMO_GOAL=3 S3_EP=50`.
 - `C` and `G`: 9 groups each. Fig 5: 8 types.
 - `E`, `T` and the final posture are read during the first goal: from step 50 to the end of the block of 5 steps with the first match event, or to step 150. `T` is resampled to 20 points (`first_goal` in `ent_stats.py`).
+- `E` of Fig 7 is the region (9, plus no contact) of the trained active agent's touch map at the first contact (`touch_effect.py`, column `E` = `map_first` of `rebuild/emp/touch_E_epochs.csv`). The kind of contact (none, touch, fingertip, grasp; `ige.py`, `touch_CG.csv`) is in the supplement.
+  The free runs save their touch (`touch_<seed>_<epoch>.npz`); step 40 runs again those of older studies, which have only `free_*.npz`.
   Not cut: events lost with another movement (step 30), the imposed goals (45), the goal sequences (80) and the types of the demo choice (09).
   Studies made before this rule have uncut runs in `analyses/emp/free_agent` and `free_par`; step 40 does not read them.
 

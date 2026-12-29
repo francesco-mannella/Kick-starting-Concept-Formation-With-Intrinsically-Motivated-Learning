@@ -86,6 +86,18 @@ for who in ("agent", "parasite"):
             if e0 != e1: test(f"{who} {x} above shuffled {e1} > {e0}", z(e1), z(e0))
 for x in V: test(f"agent > parasite {x} above shuffled, {LAST}", by("agent", LAST)[x] - by("agent", LAST)[x + "0"], by("parasite", LAST)[x] - by("parasite", LAST)[x + "0"])
 for x, y in (("C9", "G9"), ("C6", "G6")): test(f"agent {x} against {y}, {LAST}", by("agent", LAST)[x], by("agent", LAST)[y])
+t = pd.read_csv(OUT / "emp/touch_E_epochs.csv")
+print(t[t.E.isin(["map_first", "raw_first"])].groupby(["E", "who", "epoch"])[["HE", "C", "C0", "G", "G0"]].mean().round(3).to_string())
+for E in ("map_first", "raw_first"):
+    at = lambda who, e: t[(t.E == E) & (t.who == who) & (t.epoch == e)].set_index("seed")
+    for x in "CG":
+        above = lambda who, e: at(who, e)[x] - at(who, e)[x + "0"]
+        for who in ("agent", "parasite"):
+            test(f"{E} {who} {x} against shuffled, {LAST}", at(who, LAST)[x], at(who, LAST)[x + "0"])
+            for e0, e1 in ((10, 50), (50, LAST)): test(f"{E} {who} {x} above shuffled {e1} > {e0}", above(who, e1), above(who, e0))
+        for e in sorted(t.epoch.unique()): test(f"{E} agent > parasite {x} above shuffled, {e}", above("agent", e), above("parasite", e))
+        test(f"{E} agent > parasite {x} above shuffled / H(E), {LAST}", above("agent", LAST) / at("agent", LAST).HE, above("parasite", LAST) / at("parasite", LAST).HE)
+    test(f"{E} agent C against G, {LAST}", at("agent", LAST).C, at("agent", LAST).G)
 touch = {"parasite": np.mean([(np.load(AN / f"emp/first_goal_par/free_{s}_{LAST:06d}.npz")["e_free"] > 0).mean() for s in SEEDS]),
          "agent": np.mean([(np.load(AN / f"emp/first_goal_agent/free_{s}_{LAST:06d}.npz")["e_free"] > 0).mean() for s in SEEDS])}
 print("fraction of episodes with contact", {k: round(float(x), 3) for k, x in touch.items()})

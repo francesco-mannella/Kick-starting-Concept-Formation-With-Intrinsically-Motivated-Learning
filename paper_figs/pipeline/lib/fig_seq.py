@@ -142,7 +142,7 @@ for k, s in enumerate(segs):
     a.set(xlim=(0, 10), ylim=(0, 10), aspect="equal", xticks=[], yticks=[])
     a.set_title(f"goal node, region G{rank[s['G']] + 1}", fontsize=10)
     a = axes[2, k]
-    a.imshow(np.clip(np.array(s["visual"]).reshape(24, 24)[::-1], 0, 1), cmap="gray", vmin=0, vmax=1, interpolation="none")
+    a.imshow(np.clip(np.array(s["visual"]).reshape(24, 24), 0, 1), cmap="gray", vmin=0, vmax=1, interpolation="none")
     a.set(xticks=[], yticks=[])
     a.set_title(f"visual prototype, group C{cg.index(s['C']) + 1}", fontsize=10)
 fig.tight_layout()

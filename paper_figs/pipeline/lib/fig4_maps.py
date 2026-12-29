@@ -52,7 +52,7 @@ def visual(ax, title):
     fill = base(ax, PCA(10, random_state=0).fit_transform(V), title)
     for j in range(100):
         r, c = divmod(j, 10)
-        ax.imshow(np.clip(V[j].reshape(24, 24), 0, 1)[..., None] * fill[j], extent=(c, c + 1, r, r + 1), origin="lower", interpolation="none", zorder=1)
+        ax.imshow(np.clip(V[j].reshape(24, 24), 0, 1)[..., None] * fill[j], extent=(c, c + 1, r, r + 1), origin="upper", interpolation="none", zorder=1)
     ax.set_xlim(0, 10); ax.set_ylim(0, 10)
 
 

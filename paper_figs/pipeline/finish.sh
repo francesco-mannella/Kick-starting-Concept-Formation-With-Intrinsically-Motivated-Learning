@@ -23,7 +23,7 @@ merge(){ local h a st
 counts(){ local bad=0 n; chk(){ [ "$2" -ge "$3" ] && echo "$1 $2" || { echo "MISSING $1: $2 of $3"; bad=1; }; }
   chk active $(ls -d $SWEEP/parasite_*/simulations/*/storage/001499 | wc -l) 20; chk former $(ls -d $SWEEP/former_*/simulations/*/storage/001499 | wc -l) 20
   chk events $(ls $SWEEP/analysis/events_lost/*.json | wc -l) 420; chk entropy $(ls $AN/ent/mind2/rec_gray/*[0-9].npz | wc -l) 180
-  chk goals $(ls $AN/goals/out | grep -c "^[a-z]*_[0-9]*_[0-9]*_[0-3].npz$") 1200; chk free $(ls $AN/emp/first_goal_*/free_*.npz | wc -l) 400
+  chk goals $(ls $AN/goals/out | grep -c "^[a-z]*_[0-9]*_[0-9]*_[0-3].npz$") 1200; chk free $(ls $AN/emp/first_goal_*/free_*.npz | wc -l) 400; chk touch $(ls $AN/emp/first_goal_*/touch_*.npz | wc -l) 400
   chk tables $(ls $AN/goals/res_seed/*/*.csv | wc -l) 180
   chk runs $($PY -c "import sqlite3; print(sqlite3.connect('$SWEEP/runs.db').execute('select count(distinct name) from runs').fetchone()[0])") 40
   return $bad; }
