@@ -6,8 +6,9 @@ F=$STUDY/runs/f; mkdir -p $F $OUT/tables; export NPROC=${NPROC:-12}
 M(){ echo "$(date '+%F %T') $*" >> $STUDY/runs/finish.log; }
 R="ssh -n $SSHO"; PEERS="$PEER_HOST $EXTRA_HOST"
 state(){ if [ $1 = $MAIN_HOST ]; then tail -n 1 $STUDY/runs/queue.log; else $R $1 "tail -n 1 $PEER_STUDY/runs/queue.log" 2>/dev/null; fi; }
-pull(){ rsync -a -e "ssh $SSHO" --exclude 'runs.db*' --exclude 'runs_media' --exclude '/figures' --exclude 'launch*' --exclude 'progress*' $1:$PEER_STUDY/runs/sweep/ $SWEEP/ &&
-  rsync -a -e "ssh $SSHO" --exclude 'reset' --exclude 'ckpt' --exclude 'log' --exclude 'tmp_*' $1:$PEER_STUDY/analyses/ $AN/; }
+# one copy at a time per machine; the large trajectory tables stay where they were made (no step reads them)
+pull(){ ( flock 9; rsync -a -e "ssh $SSHO" --exclude 'runs.db*' --exclude 'runs_media' --exclude '/figures' --exclude 'launch*' --exclude 'progress*' --exclude 'internal_trajectory_data*.csv' $1:$PEER_STUDY/runs/sweep/ $SWEEP/ &&
+  rsync -a -e "ssh $SSHO" --exclude 'reset' --exclude 'ckpt' --exclude 'log' --exclude 'tmp_*' $1:$PEER_STUDY/analyses/ $AN/ ) 9> $STUDY/runs/pull_$1.lock; }
 step(){ # step NAME command...: runs once
   local n=$1; shift; [ ! -f $F/$n.ok ] || return 0
   M "$n start"; "$@" > $F/$n.out 2>&1; local rc=$?
