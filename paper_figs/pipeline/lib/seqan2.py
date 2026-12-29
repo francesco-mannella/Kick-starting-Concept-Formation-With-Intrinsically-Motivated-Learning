@@ -78,8 +78,13 @@ def one(seed):
             out[f"pat_{name}_{p}"] = float(obs.get(p, 0) / len(N))
             out[f"pat_{name}_{p}_null"] = float(null.get(p, 0) / len(N))
     X = np.stack([N[:, 1] // 10, N[:, 1] % 10, N[:, 2] // 10, N[:, 2] % 10], 1).astype(float)
-    cl = KMeans(9, n_init=20, random_state=0).fit_predict(X)
+    # nine clusters need nine distinct chains
+    enough = len(np.unique(X, axis=0)) >= 9
+    cl = KMeans(9, n_init=20, random_state=0).fit_predict(X) if enough else np.zeros(len(X), int)
     for name, lab in (("C1", C[N[:, 0]]), ("G1", G[N[:, 0]]), ("obj", obj[has3])):
+        if not enough:
+            out[f"nmi_{name}"] = out[f"nmi_{name}_null"] = np.nan
+            continue
         out[f"nmi_{name}"] = float(nmi(lab, cl))
         out[f"nmi_{name}_null"] = float(np.mean([nmi(lab, rng.permutation(cl)) for _ in range(100)]))
     if seed == int(os.environ["DEMO_SEED"]):

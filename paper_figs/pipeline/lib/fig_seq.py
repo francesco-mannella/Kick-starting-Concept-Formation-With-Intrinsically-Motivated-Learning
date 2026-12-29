@@ -35,14 +35,14 @@ greys = np.clip(lab2rgb((ends[0] + (ends[1] - ends[0]) * np.linspace(0, 1, 9)[:,
 def paired(a, cols, labels, ylabel, df=df, nulls=True):
     x = np.arange(len(cols))
     for i, c in enumerate(cols):
-        obs, ref = df[c].to_numpy(), df[c + "_null"].to_numpy()
+        obs, ref = df[c].dropna().to_numpy(), df[c + "_null"].dropna().to_numpy()
         for off, v, colour, name in ((-0.2, obs, OBS, "observed"), (0.2, ref, "#b4b2ac", "shuffled")):
             body = a.violinplot(v, positions=[x[i] + off], widths=0.36, showextrema=False)["bodies"][0]
             body.set(facecolor=colour, edgecolor=colour, alpha=0.75, label=None if i else name)
             a.scatter(np.full(len(v), x[i] + off), v, s=7, color="#111", lw=0, alpha=0.6, zorder=3)
             a.plot([x[i] + off - 0.13, x[i] + off + 0.13], [v.mean()] * 2, color="#111", lw=2, zorder=4)
         if nulls:
-            p = wilcoxon(df[c] - df[c + "_null"]).pvalue
+            p = wilcoxon((df[c] - df[c + "_null"]).dropna()).pvalue
             mark = "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else "n.s."
             top = max(df[c].max(), df[c + "_null"].max())
             h = 0.02 * max(df[v].max() for v in cols)
