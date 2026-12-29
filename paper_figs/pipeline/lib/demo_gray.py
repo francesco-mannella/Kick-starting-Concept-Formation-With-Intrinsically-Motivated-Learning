@@ -16,13 +16,13 @@ seqs = s["seqs"]
 
 
 def most_different_postures():
-    """Episode of the first (largest) of the six clusters of Fig S4e with the largest minimum distance between the final postures of its distinct goals."""
+    """Episode of group 2 (second largest cluster) of Fig S4e with the largest minimum distance between the final postures of its distinct goals."""
     cl = np.array(json.load(open(f"clusters_{DS}.json"))["cl"])
     ends = [[i for i in range(len(q)) if i == len(q) - 1 or q[i + 1] != q[i]] for q in seqs]
     has3 = [i for i, e in enumerate(ends) if len(e) >= 3]
     assert len(has3) == len(cl)
-    first = np.argsort(-np.bincount(cl), kind="stable")[0]
-    eps = [i for i, c in zip(has3, cl) if c == first]
+    group = np.argsort(-np.bincount(cl), kind="stable")[1]
+    eps = [i for i, c in zip(has3, cl) if c == group]
     dist = {}
     for r in sorted({i % 20 for i in eps}):
         tr = emp2.Agent(SWEEP, DS, 1499, r, 20, 200).run(raw=True)
