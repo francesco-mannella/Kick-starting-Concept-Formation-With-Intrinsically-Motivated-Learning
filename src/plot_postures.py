@@ -682,7 +682,7 @@ class TrajectoryAnimator(BaseTrajectoryAnimator):
             )
 
         query = self.episode_df.query(f"index=={episode_id % len(self.episode_df)}")
-        objs = os.environ.get("OBJECT_LABELS", "bar,disc,square").split(",")
+        objs = os.environ.get("OBJECT_LABELS", "triangle,disc,square").split(",")
         obj = objs[query.context.iloc[0] - 1]
         stretch = query.stretch.iloc[0]
         rot = np.degrees(query.rotation.iloc[0]).round(0)

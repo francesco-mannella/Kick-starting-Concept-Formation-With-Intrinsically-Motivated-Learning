@@ -17,7 +17,7 @@ from SMMain import Main  # noqa: E402
 
 _ = Main
 
-OBJECTS = ("movable", "controllable", "still", "unreachable", "bar", "disc", "square")
+OBJECTS = ("movable", "controllable", "still", "unreachable", "triangle", "disc", "square")
 
 
 def rollout(main, policy, world, steps):

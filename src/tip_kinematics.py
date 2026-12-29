@@ -89,7 +89,7 @@ def paths_axis(ax, pos, size):
         for side, style in ((0, "--"), (1, "-")):
             m = mean[:, side]
             ax.scatter(*m.T, s=(np.linalg.norm(sem[:, side], axis=-1) * 40) ** 2, color=color, alpha=.2, lw=0)
-            ax.plot(*m.T, style, color=color, lw=2.5, label=f"{('bar', 'disc', 'square')[k]} (n={len(sel)})" if side else None)
+            ax.plot(*m.T, style, color=color, lw=2.5, label=f"{('triangle', 'disc', 'square')[k]} (n={len(sel)})" if side else None)
             ax.plot(*m[0], "s", mfc="white", color=color)
             ax.plot(*m[10::10].T, "o", color=color, ms=4)
     ax.set_aspect("equal", "datalim")

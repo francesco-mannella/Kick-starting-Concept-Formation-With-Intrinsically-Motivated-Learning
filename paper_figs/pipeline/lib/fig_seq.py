@@ -106,7 +106,7 @@ K = len(segs)
 fig, axes = plt.subplots(3, K, figsize=(3 * K, 8.2), gridspec_kw={"height_ratios": [1.15, 1, 1]}, squeeze=False)
 START = "#1e9bf0"
 arm = ["Base", "Arm1", "Arm2", "Arm3", "Claw11", "Claw12", "Claw21", "Claw22"]
-pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["movable", "still", "controllable", "bar", "disc", "square"] for p in st.get(n, [])])
+pts = np.concatenate([np.array(p) for s in segs for st in s["steps"] for n in arm + ["movable", "still", "controllable", "triangle", "disc", "square"] for p in st.get(n, [])])
 lo, hi = pts.min(0) - 0.5, pts.max(0) + 0.5
 half = (hi - lo).max() / 2
 mid = (lo + hi) / 2
@@ -123,7 +123,7 @@ for k, s in enumerate(segs):
         for name in arm:
             for p in st[name]:
                 a.add_patch(Polygon(p, closed=True, fc="#111" if last else "none", ec=colour, lw=2 if first else 1 if last else 0.6, alpha=alpha, zorder=z))
-        for p in next(st[n] for n in ("movable", "still", "controllable", "bar", "disc", "square") if n in st):
+        for p in next(st[n] for n in ("movable", "still", "controllable", "triangle", "disc", "square") if n in st):
             a.add_patch(Polygon(p, closed=True, fc="#e8b04a" if last else "none", ec=START if first else "#9a6a10", lw=1 if first or last else 0.4, alpha=1 if last else 0.7 if first else 0.2))
     a.set(xlim=(mid[0] - half, mid[0] + half), ylim=(mid[1] - half, mid[1] + half), aspect="equal", xticks=[], yticks=[])
     if k == 0:

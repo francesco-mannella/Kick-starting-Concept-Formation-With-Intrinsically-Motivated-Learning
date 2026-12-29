@@ -15,7 +15,7 @@ MIN_FREE, MIN_DISK = float(os.environ.get("MIN_FREE_G", 5)), float(os.environ.ge
 PY, SRC, LIB = os.environ["PY"], PIPE.parent.parent / "src", PIPE / "lib"
 Q = STUDY / "runs/q"; RESET = AN / f"reset/{os.environ['PART']}"; A = SWEEP / "analysis"
 OPTS = sp.run(["bash", "-c", f"eval \"$(sed -n '/^OPTS=(/,/goal_uniform_fallback/p' {PIPE}/00_sweep.sh)\"; printf '%s\\0' \"${{OPTS[@]}}\""], capture_output=True, text=True, check=True).stdout.split("\0")[:-1]
-assert any("shapes3" in o for o in OPTS) and any("snapshot_every" in o for o in OPTS), OPTS
+assert any("shapes3tri" in o for o in OPTS) and any("snapshot_every" in o for o in OPTS), OPTS
 ARMS = ("pol", "comp", "polcomp", "sens")
 # peak memory in GB, measured on the paper's seed 100 and in the first hours of this study
 GB = (("ent_", 5.7), ("parasite_", 3), ("aff_|gain_|early_", 2.7), ("former_|events_", 2.5), ("goals_.*_0$|r5s5_", 2.4), ("free_", 2.1), ("goals_", 1.7), ("reset_check|reset_weights", 1), ("reset_|demos_", 1.5), ("", 2))

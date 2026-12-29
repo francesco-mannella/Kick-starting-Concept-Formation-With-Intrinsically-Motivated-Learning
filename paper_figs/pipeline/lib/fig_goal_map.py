@@ -7,13 +7,13 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Polygon
 
 from config import AN, OUT
-from make_shapes3_worlds import corners
+from make_shapes3tri_worlds import corners
 
 DS = int(__import__("os").environ["DEMO_SEED"]); S = OUT / "goals"; z = np.load(AN / f"goals/map{DS}.npz"); free, obj = z["free"], z["obj"]
 N = np.array([np.bincount(free[obj == o], minlength=100) for o in range(9)]); main = N.argmax(1)
 DARK, LIGHT = ["#8a3d0c", "#123f7a", "#14694a"], ["#f6cfa9", "#b9d3f2", "#aee3cb"]
-SIZE, ROT, SHAPE = ["bar", "disc", "square"], ["0°", "22.5°", "45°"], [(.11, .46, 6), (.33, .33, 12), (.37, .37, 4)]
-ANGLE = lambda o: 22.5 * (o % 3) + 112.5 * (o < 3)
+SIZE, ROT, SHAPE = ["triangle", "disc", "square"], ["0°", "22.5°", "45°"], [(.25, .5, 3), (.3, .3, 12), (.37, .37, 4)]
+ANGLE = lambda o: 22.5 * (o % 3) + 90 * (o < 3)
 POS = {1: [(0, 0)], 2: [(-.23, .2), (.23, -.2)], 3: [(-.24, .23), (.24, .23), (0, -.23)]}
 plt.rcParams.update({"font.size": 13})
 
@@ -21,7 +21,8 @@ def icon(ax, x, y, o, dark, text="", k=1.0):
     a = np.radians(ANGLE(o)); R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
     q = corners(*SHAPE[o // 3]) * k @ R.T + [x, y]
     ax.add_patch(Polygon(q, fc=(DARK if dark else LIGHT)[o // 3], ec=DARK[o // 3], lw=1, zorder=3))
-    ax.text(x + .13 * (o < 3), y + .13 * (o < 3), text, ha="center", va="center", fontsize=9.5, color="white" if dark and o > 2 else "black", zorder=4)  # beside the thin bar
+    c = q.mean(0)  # centroid: the triangle is wide at one side only
+    ax.text(*c, text, ha="center", va="center", fontsize=9.5, color="white" if dark else "black", zorder=4)
 
 W, H = 12.5, 17.6; box = lambda x, y, w, h: [x / W, y / H, w / W, h / H]
 fig = plt.figure(figsize=(W, H)); ax = fig.add_axes(box(.25, 8.95, 8.2, 8.2)); kx = fig.add_axes(box(8.95, 8.95, 3.4, 8.2))

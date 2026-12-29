@@ -50,13 +50,13 @@ for col in range(n):
             bottom.text(r, s, comp[col, s, r], ha="center", va="center", fontsize=10, fontweight="bold",
                         color="white" if comp[col, s, r] > per_cell / 2 else "black")
     bottom.set_xticks(range(3), ["0", "22.5", "45"])
-    bottom.set_yticks(range(3), ["bar", "disc", "square"])
+    bottom.set_yticks(range(3), ["triangle", "disc", "square"])
     for ax in (top, middle, bottom):
         ax.tick_params(labelsize=9.5, labelleft=col % NCOL == 0)
     bottom.tick_params(axis="x", labelsize=9.5)
 for block in blocks:
     block[0, 0].set_ylabel("joint angle (rad)", fontsize=10)
-fig.supxlabel("rotation (deg; bar: +112.5)", fontsize=10)
+fig.supxlabel("rotation (deg; triangle: +90)", fontsize=10)
 handles, names = [sum(pair, []) for pair in zip(axes[0, 0].get_legend_handles_labels(), axes[1, 0].get_legend_handles_labels())]
 fig.legend(handles, names, loc="outside upper center", ncol=7, fontsize=10, frameon=False, handlelength=2.2, columnspacing=1.0, handletextpad=0.4)
 for ext in ("png", "svg"):

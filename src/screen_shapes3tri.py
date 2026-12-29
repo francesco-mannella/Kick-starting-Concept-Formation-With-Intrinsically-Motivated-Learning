@@ -1,4 +1,4 @@
-"""Reach and grasp search on the 9 shapes3 conditions: cross-entropy search of a fixed posture, until --seconds per condition."""
+"""Reach and grasp search on the 9 shapes3tri conditions: cross-entropy search of a fixed posture, until --seconds per condition."""
 import argparse
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -11,8 +11,8 @@ from params import Parameters
 from SMEnv import SMEnv
 from touch_layout import inner_slices
 
-sg.LEFT_INNER, sg.RIGHT_INNER = inner_slices("shapes3")
-NAMES = {1: "bar", 2: "disc", 3: "square"}
+sg.LEFT_INNER, sg.RIGHT_INNER = inner_slices("shapes3tri")
+NAMES = {1: "triangle", 2: "disc", 3: "square"}
 
 
 def cell(args):

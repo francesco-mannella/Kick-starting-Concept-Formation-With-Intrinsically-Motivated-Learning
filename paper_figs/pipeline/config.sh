@@ -4,12 +4,12 @@ CODE=${CODE:-$(cd "$PIPE/../.." && pwd)}
 : "${STUDY:?export STUDY=<study folder>}"
 export STUDY
 # name of the sweep in reports, pages and temporary files
-ID=${ID:-shapes3}
+ID=${ID:-shapes3tri}
 SWEEP=$STUDY/runs/sweep
 # trained and replayed on MAIN_HOST and on PEER_HOST
 SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}
 # trained and replayed on each machine by machine.sh
-SEEDS_mind1=100-106; SEEDS_mind2=107-113; SEEDS_live=114-119
+SEEDS_mind1=100-104; SEEDS_mind2=105-112; SEEDS_live=113-119
 # davide does no training (it rounds differently): it takes these jobs of all the replications, the others leave them out; mind2 collects them (lib/fetch_davide.sh)
 SEEDS_davide=100-119; AWAY='(goals_[a-z]+_[0-9]+_(50|100)_|gtable_[0-9]+_(50|100)_)'
 export SEEDS=${SEEDS:-100-119}
