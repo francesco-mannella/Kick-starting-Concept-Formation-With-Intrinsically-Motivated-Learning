@@ -52,7 +52,7 @@ for o in range(9):
         top = g == main[o]
         b.add_patch(Rectangle((g % 10 - .5, g // 10 - .5), 1, 1, fc="none", ec="white", lw=5, zorder=3 + 2 * top, clip_on=False))
         b.add_patch(Rectangle((g % 10 - .5, g // 10 - .5), 1, 1, fc="none", ec="#e3170a" if top else "black", lw=2.4, zorder=4 + 2 * top, clip_on=False))
-    b.set_xticks([]); b.set_yticks([]); b.set_title(f"{SIZE[o // 3]}, {ANGLE(o):g}°", loc="left", fontsize=13, pad=4)
+    b.set_xticks([]); b.set_yticks([]); b.set_title(f"{SIZE[o // 3]}, {ROT[o % 3]}", loc="left", fontsize=13, pad=4)
 cb = fig.colorbar(im, cax=fig.add_axes(box(9.0, 4.6, .3, 3.1)), ticks=np.arange(0, 1.01, .2)); cb.set_label("fraction of the 10 copies\non which the goal is achieved", fontsize=13); cb.outline.set_linewidth(.6)
 for y, c, t in ((3.7, "#e3170a", "goal selected most\nfrequently"), (2.9, "black", "other selected goals")):
     q = fig.add_axes(box(9.0, y, .3, .3)); q.set_xticks([]); q.set_yticks([]); fig.text(9.5 / W, (y + .15) / H, t, va="center")

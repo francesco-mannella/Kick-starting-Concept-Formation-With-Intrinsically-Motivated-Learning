@@ -72,5 +72,5 @@ save(fig, "fig_goals_achieved")
 
 fig, bx = plt.subplots(figsize=(7, 5.5))
 lines(bx, "flex_copies_used", "flex1_copies_used", [e for e in EP if e <= 500])
-bx.set_xlim(0, 500); bx.set_xticks([50, 100, 250, 500]); bx.set_ylim(0, .5); bx.set_ylabel("fraction of object copies"); bx.legend(frameon=False, fontsize=13, ncol=2, loc="upper left")
+bx.set_xlim(0, 500); bx.set_xticks([50, 100, 250, 500]); bx.set_ylim(0, max(.5, 1.4 * D[D.epoch <= 500].groupby(["group", "epoch"]).flex_copies_used.mean().max())); bx.set_ylabel("fraction of object copies"); bx.legend(frameon=False, fontsize=13, ncol=2, loc="upper left")
 save(fig, "fig_copies_flexible")
