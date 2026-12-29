@@ -45,7 +45,7 @@ def register(page, sid, name, seeds, meta, day):
     html = html[:select] + f'<option value="{sid}">{day} · {name}</option>' + html[select:]
     traj = json.dumps({"seeds": {str(s): {"url": f"traj/{sid}_{s}.json"} for s in seeds}})
     mark = "const DS = {\n"
-    html = html.replace(mark, f'{mark}  {sid}: {{ {meta}, pos: "16.14,6.2", preset: 3, traj: {traj} }},\n', 1)
+    html = html.replace(mark, f'{mark}  {sid}: {{ {meta}, pos: "16.62,8.94", preset: 3, traj: {traj} }},\n', 1)
     page.write_text(html)
 
 
