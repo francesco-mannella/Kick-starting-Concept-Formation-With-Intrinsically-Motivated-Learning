@@ -1,4 +1,3 @@
-import os
 from config import SEEDS
 from config import STUDY, SWEEP, AN, OUT
 from multiprocessing import Pool
@@ -87,8 +86,6 @@ def one(seed):
             continue
         out[f"nmi_{name}"] = float(nmi(lab, cl))
         out[f"nmi_{name}_null"] = float(np.mean([nmi(lab, rng.permutation(cl)) for _ in range(100)]))
-    if seed == int(os.environ["DEMO_SEED"]):
-        json.dump({"seqs": N.tolist(), "cl": cl.tolist()}, open(f"clusters_{seed}.json", "w"), separators=(",", ":"))
     return out
 
 

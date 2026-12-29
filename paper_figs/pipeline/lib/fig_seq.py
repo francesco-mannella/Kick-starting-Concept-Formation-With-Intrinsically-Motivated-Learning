@@ -2,6 +2,7 @@ import os
 DS = int(os.environ["DEMO_SEED"])
 from config import SEEDS
 from config import OUT
+from goal_paths import groups, merged, ranks
 import io
 import json
 import matplotlib
@@ -19,15 +20,12 @@ OUT = str(OUT / "supp") + "/"
 from config import OUT as S
 df = pd.read_csv(S / "seq/seq_stats.csv")
 mg = pd.read_csv(S / "seq/seq_stats2.csv")
-clusters = json.loads((S / f"seq/clusters_{DS}.json").read_text())
 d = json.loads((S / f"seq/demo_{DS}.json").read_text())
 assert len(df) == len(SEEDS) and d["stored"] == d["rerun"]
 df.merge(mg, on="seed", suffixes=("_all", "")).to_csv(OUT + "fig_goal_sequences.csv", index=False)
 OBS, NUL = "#123f7a", "#c9c8c4"
 G = np.array(d["G"])
-order = np.argsort(-np.bincount(G, minlength=9), kind="stable")
-rank = np.empty(9, int)
-rank[order] = np.arange(9)
+rank = ranks(G)
 ends = np.array([rgb2lab(np.array(to_rgb(c))[None, None])[0, 0] for c in ("#f4edd9", "#8aa2bd")])
 greys = np.clip(lab2rgb((ends[0] + (ends[1] - ends[0]) * np.linspace(0, 1, 9)[:, None])[None])[0], 0, 1)
 
@@ -76,23 +74,29 @@ for a, t in zip(ax, titles):
     a.set_ylim(0, a.get_ylim()[1] * (1.25 if a is ax[3] else 1.12))
     a.legend(frameon=False, fontsize=8.5)
 
-seqs, cl = np.array(clusters["seqs"]), np.array(clusters["cl"])
-big = np.argsort(-np.bincount(cl), kind="stable")[:6]
+seqs = json.loads((S / f"seq/seq_{DS}.json").read_text())["seqs"]
 rng = np.random.default_rng(0)
-for i, c in enumerate(big):
-    a = fig.add_subplot(gs[2, i])
+low = gs[2, :].subgridspec(1, 7, wspace=0.12)
+region = [np.where(rank[G] == k)[0] for k in range(9)]
+for i, (path, eps) in enumerate(groups(seqs, G)[:7]):
+    a = fig.add_subplot(low[i])
     for n in range(100):
         a.add_patch(Rectangle((n % 10, n // 10), 1, 1, fc=greys[rank[G[n]]], ec="white", lw=0.3))
-    for s in seqs[cl == c]:
-        xy = np.stack([s % 10, s // 10], 1) + 0.5 + rng.uniform(-0.22, 0.22, (3, 2))
-        a.plot(*xy.T, color=OBS, lw=0.6, alpha=0.3)
+    for k, ns in enumerate(region):
+        c = np.stack([ns % 10, ns // 10], 1) + 0.5
+        a.text(*c[((c - c.mean(0)) ** 2).sum(1).argmin()], f"G{k + 1}", ha="center", va="center", fontsize=6, color="#777")
+    for e in eps:
+        s = np.array(merged(seqs[e]))
+        xy = np.stack([s % 10, s // 10], 1) + 0.5 + rng.uniform(-0.22, 0.22, (len(s), 2))
+        a.plot(*xy.T, color=OBS, lw=0.7, alpha=0.4)
         a.scatter(*xy[0], s=9, fc="white", ec="#35803a", lw=0.7, zorder=3)
-        a.scatter(*xy[2], s=14, marker="*", color="#c0392b", lw=0, zorder=4)
+        a.scatter(*xy[-1], s=14, marker="*", color="#c0392b", lw=0, zorder=4)
     a.set(xlim=(0, 10), ylim=(0, 10), aspect="equal", xticks=[], yticks=[])
-    a.set_title(f"group {i + 1}\n{(cl == c).sum()} episodes", loc="left", fontsize=9)
+    a.set_title("\u2013".join(f"G{v}" for v in path) + f"\n{len(eps)} episodes", loc="left", fontsize=9)
     row = a if i == 0 else row
+    print("group", path, len(eps))
 fig.tight_layout()
-fig.text(row.get_position().x0, row.get_position().y1 + 0.042, "e  Chains of distinct goals, six largest groups of episodes", fontsize=12, va="bottom")
+fig.text(row.get_position().x0, row.get_position().y1 + 0.042, "e  Episodes that visit the same goal regions in the same order", fontsize=12, va="bottom")
 fig.savefig(OUT + "fig_goal_sequences.png", dpi=200)
 plt.close(fig)
 
