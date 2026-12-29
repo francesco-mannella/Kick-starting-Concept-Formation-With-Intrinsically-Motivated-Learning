@@ -26,7 +26,7 @@ def icon(ax, x, y, o, dark, text="", k=1.0):
 
 W, H = 12.5, 17.6; box = lambda x, y, w, h: [x / W, y / H, w / W, h / H]
 fig = plt.figure(figsize=(W, H)); ax = fig.add_axes(box(.25, 8.95, 8.2, 8.2)); kx = fig.add_axes(box(8.95, 8.95, 3.4, 8.2))
-fig.text(.25 / W, 17.27 / H, "a  Goals selected for each object", fontsize=20); fig.text(.25 / W, 8.4 / H, "b  Success of each goal when imposed on each object", fontsize=20)
+fig.text(.25 / W, 17.27 / H, "a  Goals selected for each object", fontsize=20); fig.text(.25 / W, 8.4 / H, "b  Goals achieved when imposed on each object", fontsize=20)
 for g in range(100):
     x, y = g % 10, g // 10; used = np.where(N[:, g])[0]
     ax.add_patch(Rectangle((x - .5, y - .5), 1, 1, fc="white" if len(used) else "#ececec", ec="0.7", lw=.8))
@@ -44,7 +44,7 @@ for y, d, t in ((6.6, True, "most frequently"), (5.9, False, "less frequently"))
     kx.text(1.65, y, t, va="center")
 kx.add_patch(Rectangle((.05, 5.0), .4, .4, fc="#ececec", ec="0.7")); kx.text(.65, 5.2, "never selected", va="center")
 kx.text(0, 4.3, "number: copies of the object\n(of 40) that select the goal", va="top")
-KEY = sys.argv[1] if len(sys.argv) > 1 else "success"; V = np.load(AN / f"goals/succ{DS}.npz")[KEY]
+KEY = sys.argv[1] if len(sys.argv) > 1 else "specific"; V = np.load(AN / f"goals/succ{DS}.npz")[KEY]
 for o in range(9):
     b = fig.add_axes(box(.25 + 2.8 * (o % 3), 5.55 - 2.68 * (o // 3), 2.35, 2.35))
     im = b.imshow(V[o].reshape(10, 10), origin="lower", cmap=plt.get_cmap("viridis", 11), vmin=-.05, vmax=1.05)
@@ -53,11 +53,11 @@ for o in range(9):
         b.add_patch(Rectangle((g % 10 - .5, g // 10 - .5), 1, 1, fc="none", ec="white", lw=5, zorder=3 + 2 * top, clip_on=False))
         b.add_patch(Rectangle((g % 10 - .5, g // 10 - .5), 1, 1, fc="none", ec="#e3170a" if top else "black", lw=2.4, zorder=4 + 2 * top, clip_on=False))
     b.set_xticks([]); b.set_yticks([]); b.set_title(f"{SIZE[o // 3]}, {ANGLE(o):g}°", loc="left", fontsize=13, pad=4)
-cb = fig.colorbar(im, cax=fig.add_axes(box(9.0, 4.6, .3, 3.1)), ticks=np.arange(0, 1.01, .2)); cb.set_label("fraction of the 10 copies\non which the goal succeeds", fontsize=13); cb.outline.set_linewidth(.6)
+cb = fig.colorbar(im, cax=fig.add_axes(box(9.0, 4.6, .3, 3.1)), ticks=np.arange(0, 1.01, .2)); cb.set_label("fraction of the 10 copies\non which the goal is achieved", fontsize=13); cb.outline.set_linewidth(.6)
 for y, c, t in ((3.7, "#e3170a", "goal selected most\nfrequently"), (2.9, "black", "other selected goals")):
     q = fig.add_axes(box(9.0, y, .3, .3)); q.set_xticks([]); q.set_yticks([]); fig.text(9.5 / W, (y + .15) / H, t, va="center")
     for sp in q.spines.values(): sp.set(color=c, linewidth=2.6)
-out = "goal_map_single" + ("" if KEY == "success" else "_" + KEY)
+out = "goal_map_single" + ("" if KEY == "specific" else "_" + KEY)
 for o in range(9): print(SIZE[o // 3], ROT[o % 3], "min %.1f" % V[o].min(), "=1:", (V[o] == 1).sum(), "<.5:", (V[o] < .5).sum(), "selected %.2f others %.2f" % (V[o][N[o] > 0].mean(), V[o][N[o] == 0].mean()))
 print("goals >=.5 on all 9:", (V >= .5).all(0).sum(), "=1 on all 9:", (V == 1).all(0).sum())
 S.mkdir(parents=True, exist_ok=True)
