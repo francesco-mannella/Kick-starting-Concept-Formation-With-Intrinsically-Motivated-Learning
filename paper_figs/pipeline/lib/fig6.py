@@ -11,6 +11,7 @@ assert len(per) == 21 * len(SEEDS), len(per)
 per.to_csv(out / "events_lost_per_seed.csv", index=False, float_format="%.6f")
 t = pd.read_csv(SWEEP / "figures/fig567_table.csv")
 t = t[~t["panel"].str.startswith("Fraction of events lost")]
+assert (t.replications == len(SEEDS)).all(), "fig567_table.csv does not have all the replications"
 pad = dict(figure=5, panel="Fraction of events lost", series="none", epoch=0, mean=0.0, sd=0.0, replications=0)
 t = pd.concat([t, pd.DataFrame([pad | {"figure": 7}])])
 

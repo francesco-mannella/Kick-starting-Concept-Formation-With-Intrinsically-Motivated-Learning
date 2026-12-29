@@ -6,7 +6,7 @@ F=$STUDY/runs/f; mkdir -p $F $OUT/tables; export NPROC=${NPROC:-12}
 M(){ echo "$(date '+%F %T') $*" >> $STUDY/runs/finish.log; }
 R="ssh -n $SSHO"; PEERS="$PEER_HOST $EXTRA_HOST"
 state(){ if [ $1 = $MAIN_HOST ]; then tail -n 1 $STUDY/runs/queue.log; else $R $1 "tail -n 1 $PEER_STUDY/runs/queue.log" 2>/dev/null; fi; }
-pull(){ rsync -a -e "ssh $SSHO" --exclude 'runs.db*' --exclude 'runs_media' --exclude 'launch*' --exclude 'progress*' $1:$PEER_STUDY/runs/sweep/ $SWEEP/ &&
+pull(){ rsync -a -e "ssh $SSHO" --exclude 'runs.db*' --exclude 'runs_media' --exclude '/figures' --exclude 'launch*' --exclude 'progress*' $1:$PEER_STUDY/runs/sweep/ $SWEEP/ &&
   rsync -a -e "ssh $SSHO" --exclude 'reset' --exclude 'ckpt' --exclude 'log' --exclude 'tmp_*' $1:$PEER_STUDY/analyses/ $AN/; }
 step(){ # step NAME command...: runs once
   local n=$1; shift; [ ! -f $F/$n.ok ] || return 0

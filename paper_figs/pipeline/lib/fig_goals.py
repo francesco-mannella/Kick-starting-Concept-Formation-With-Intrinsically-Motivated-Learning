@@ -56,7 +56,7 @@ rng = np.random.default_rng(0)
 violins(ax, [("objects_per_goal", "objects_per_goal0")], rng); violins(bx, [("goals_on_object", "goals_on_object0")], rng)
 for a in (ax, bx): a.set_xticks([-.29, 0, .29], ["active agent", "former parasite", "parasite"])
 ax.set_ylim(0, 11); ax.set_yticks(range(0, 10, 3)); ax.set_ylabel("number of objects (of 9)"); ax.set_title("a  Objects on which a goal is achieved", loc="left", fontsize=20); legend(ax)
-bx.set_ylim(0, 6); bx.set_ylabel("number of goals"); bx.set_title("b  Goals achieved on an object", loc="left", fontsize=20)
+bx.set_ylim(0, max(6, np.ceil(D[D.epoch == 1499].goals_on_object.max()))); bx.set_ylabel("number of goals"); bx.set_title("b  Goals achieved on an object", loc="left", fontsize=20)
 save(fig, "fig_goals_objects")
 
 fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 6))
