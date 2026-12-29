@@ -28,12 +28,12 @@ def observations(env, world, n=30):
                      for o in (env.step(action) for _ in range(n))])
 
 
-def test_default_is_shapes3tri():
-    from make_shapes3tri_worlds import SHAPES, corners
+def test_default_is_shapes3big():
+    from make_shapes3big_worlds import SHAPES, corners
 
     p = Parameters()
-    assert p.obj_set == "shapes3tri" and p.obj_rot_kind == {"triangle": 90.0}
-    assert p.obj_pos_kind == {"triangle": [15.61, 8.85], "disc": [15.67, 10.71], "square": [16.14, 6.2]}
+    assert p.obj_set == "shapes3big" and p.obj_rot_kind == {"triangle": 112.5}
+    assert p.obj_pos_kind == {"triangle": [14.69, 10.76], "disc": [15.63, 13.41], "square": [16.62, 8.94]}
     for rot in p.obj_rotation_conditions:
         for stretch in (1.0, 1.05):
             env = SMEnv(0, Parameters(obj_rotation_conditions=[rot], obj_stretch_conditions=[stretch]))
@@ -41,7 +41,7 @@ def test_default_is_shapes3tri():
                 env.reset(world=world)
                 assert env.b2d_env.object_names == [name]
                 body = env.b2d_env.sim.bodies[name]
-                a = rot + np.radians(90 if name == "triangle" else 0)
+                a = rot + np.radians(112.5 if name == "triangle" else 0)
                 want = corners(*shape) * [stretch, 1 / stretch] @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) + p.obj_pos_kind[name]
                 got = np.array([body.transform * v for v in body.fixtures[0].shape.vertices])
                 dist = np.linalg.norm(got[:, None] - want[None], axis=-1)
@@ -49,7 +49,7 @@ def test_default_is_shapes3tri():
                 assert env.get_b2d_state()["rot"] == rot
 
 
-def test_shapes3tri_pickle():
+def test_shapes3big_pickle():
     import pickle
 
     env = SMEnv(0, Parameters())
@@ -177,8 +177,8 @@ if __name__ == "__main__":
     test_mix_design()
     test_triangle_design()
     test_position_per_kind()
-    test_default_is_shapes3tri()
-    test_shapes3tri_pickle()
+    test_default_is_shapes3big()
+    test_shapes3big_pickle()
     test_l2_polygons()
     test_l2_bodies_and_context_one()
     print("ok")

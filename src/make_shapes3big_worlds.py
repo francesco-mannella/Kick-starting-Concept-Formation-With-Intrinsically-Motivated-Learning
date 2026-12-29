@@ -1,4 +1,4 @@
-"""Write the shapes3tri world files (triangle, disc, square; fixed in place, same colour) from the grasp3t worlds."""
+"""Write the shapes3big world files (triangle, disc, square; fixed in place, same colour) from the grasp3t worlds."""
 import json
 from pathlib import Path
 
@@ -7,7 +7,7 @@ import numpy as np
 
 MODELS = Path(box2dsim.__file__).parent / "models"
 # name: (width, height, corners)
-SHAPES = {"triangle": (5.0, 10.0, 3), "disc": (4.0, 4.0, 12), "square": (5.0, 5.0, 4)}
+SHAPES = {"triangle": (6.0, 9.0, 3), "disc": (8.0, 8.0, 12), "square": (5.0, 5.0, 4)}
 
 
 def corners(width, height, n):
@@ -24,8 +24,8 @@ def make():
         body["name"] = name
         x, y = corners(*shape).round(6).T.tolist()
         body["fixture"][0]["polygon"]["vertices"] = {"x": x, "y": y}
-        json.dump(world, open(MODELS / f"shapes3tri_{name}.json", "w"), indent=4)
-        print(f"shapes3tri_{name}.json: {shape[2]} corners, {shape[0]} x {shape[1]}")
+        json.dump(world, open(MODELS / f"shapes3big_{name}.json", "w"), indent=4)
+        print(f"shapes3big_{name}.json: {shape[2]} corners, {shape[0]} x {shape[1]}")
 
 
 if __name__ == "__main__":

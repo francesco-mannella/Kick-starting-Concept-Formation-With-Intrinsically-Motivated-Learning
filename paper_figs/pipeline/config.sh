@@ -4,7 +4,7 @@ CODE=${CODE:-$(cd "$PIPE/../.." && pwd)}
 : "${STUDY:?export STUDY=<study folder>}"
 export STUDY
 # name of the sweep in reports, pages and temporary files
-ID=${ID:-shapes3tri}
+ID=${ID:-shapes3big}
 SWEEP=$STUDY/runs/sweep
 # trained and replayed on MAIN_HOST and on PEER_HOST
 SEEDS_MAIN=${SEEDS_MAIN:-100-109}; SEEDS_PEER=${SEEDS_PEER:-110-119}

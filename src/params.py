@@ -147,9 +147,9 @@ class Parameters(ParameterManager):
         obj_y=0.5,
         obj_damping=None,
         obj_friction=None,
-        obj_set="shapes3tri",
-        obj_pos_kind={"triangle": [15.61, 8.85], "disc": [15.67, 10.71], "square": [16.14, 6.2]},
-        obj_rot_kind={"triangle": 90.0},  # degrees, added to the rotation condition
+        obj_set="shapes3big",
+        obj_pos_kind={"triangle": [14.69, 10.76], "disc": [15.63, 13.41], "square": [16.62, 8.94]},
+        obj_rot_kind={"triangle": 112.5},  # degrees, added to the rotation condition
         fovea_range=8.0,
         maximum_goal_activation=575.0,
     ):

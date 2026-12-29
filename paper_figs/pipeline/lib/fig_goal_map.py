@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Polygon
 
 from config import AN, OUT
-from make_shapes3tri_worlds import corners
+from make_shapes3big_worlds import corners
 
 DS = int(__import__("os").environ["DEMO_SEED"]); S = OUT / "goals"; z = np.load(AN / f"goals/map{DS}.npz"); free, obj = z["free"], z["obj"]
 N = np.array([np.bincount(free[obj == o], minlength=100) for o in range(9)]); main = N.argmax(1)

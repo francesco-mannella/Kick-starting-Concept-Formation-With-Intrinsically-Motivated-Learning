@@ -24,8 +24,8 @@ def get_resource(package, module, filename, text=True):
         return rp.absolute()
 
 
-# object of each context in the shapes3tri set
-SHAPES3TRI = {1: "triangle", 2: "disc", 3: "square"}
+# object of each context in the shapes3big set
+SHAPES3BIG = {1: "triangle", 2: "disc", 3: "square"}
 
 
 class Box2DSimOneArmEnv(gym.Env):
@@ -235,8 +235,8 @@ class Box2DSimOneArmEnv(gym.Env):
             self.world_id = self.rng.randint(0, len(self.world_files))
 
         self.world_file = self.world_files[self.world_id]
-        if self.object_set == "shapes3tri" and self.world_id in SHAPES3TRI:
-            self.world_file = get_resource("box2dsim", "models", f"shapes3tri_{SHAPES3TRI[self.world_id]}.json")
+        if self.object_set == "shapes3big" and self.world_id in SHAPES3BIG:
+            self.world_file = get_resource("box2dsim", "models", f"shapes3big_{SHAPES3BIG[self.world_id]}.json")
         if self.object_set in ("l2", "tri", "mix", "mixg", "grasp3", "grasp3s", "grasp3t"):
             swap = {"l2": {"movable.json": "plate.json", "controllable.json": "bar.json"},
                     "grasp3": {"still.json": "grasp3_s.json", "movable.json": "grasp3_m.json", "controllable.json": "grasp3_l.json"},
@@ -434,8 +434,8 @@ class Box2DSimOneArmEnv(gym.Env):
 
         self.choose_worldfile(world_id)
         self.object_names = self.world_object_names[self.world_id]
-        if self.object_set == "shapes3tri" and self.world_id in SHAPES3TRI:
-            self.object_names = [SHAPES3TRI[self.world_id]]
+        if self.object_set == "shapes3big" and self.world_id in SHAPES3BIG:
+            self.object_names = [SHAPES3BIG[self.world_id]]
 
         if world_dict is None:
             world_dict = Sim.loadWorldJson(self.world_file)

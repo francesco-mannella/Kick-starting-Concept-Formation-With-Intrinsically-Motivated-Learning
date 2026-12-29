@@ -89,7 +89,7 @@ def figure(d, labels, k, path):
         bottom.set_xticks(range(3), ["0", "22.5", "45"])
         bottom.set_yticks(range(3), ["triangle", "disc", "square"])
         bottom.tick_params(labelsize=7)
-        bottom.set_xlabel("rotation (deg; triangle: +90)", fontsize=8)
+        bottom.set_xlabel("rotation (deg; triangle: +112.5)", fontsize=8)
     fig.savefig(path, dpi=100)
     plt.close(fig)
 

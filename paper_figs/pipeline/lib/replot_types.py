@@ -56,7 +56,7 @@ for col in range(n):
     bottom.tick_params(axis="x", labelsize=9.5)
 for block in blocks:
     block[0, 0].set_ylabel("joint angle (rad)", fontsize=10)
-fig.supxlabel("rotation (deg; triangle: +90)", fontsize=10)
+fig.supxlabel("rotation (deg; triangle: +112.5)", fontsize=10)
 handles, names = [sum(pair, []) for pair in zip(axes[0, 0].get_legend_handles_labels(), axes[1, 0].get_legend_handles_labels())]
 fig.legend(handles, names, loc="outside upper center", ncol=7, fontsize=10, frameon=False, handlelength=2.2, columnspacing=1.0, handletextpad=0.4)
 for ext in ("png", "svg"):
