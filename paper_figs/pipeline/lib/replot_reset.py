@@ -12,7 +12,6 @@ src, out = sys.argv[1], sys.argv[2]
 reached = json.loads((OUT / "fig9/fig9_data.json").read_text())["former parasite"]["reached"]
 # a former that never reaches the criterion counts as later than any epoch
 former_median = float(np.median([np.inf if e is None else e for e in reached.values()]))
-assert np.isfinite(former_median), "half or more of the formers never reach the criterion"
 curves = pd.read_csv(f"{src}/reset_gfb_curves.csv")
 seeds = pd.read_csv(f"{src}/reset_gfb_per_seed.csv")
 arms = [("agent", "agent", "#123f7a", "-"),
@@ -44,7 +43,7 @@ for i, (arm, label, c, ls) in enumerate([next(a for a in arms if a[0] == n) for 
     e = seeds[seeds.arm == arm].epochs_to_08.to_numpy()
     x = np.where(np.isnan(e), never, e)
     ax.scatter(x + rng.uniform(-8, 8, len(x)), i + rng.uniform(-0.22, 0.22, len(x)), s=90, color=c, marker=MARKERS[arm], zorder=3)
-    m = former_median if arm == "former" else np.median(x)
+    m = min(former_median, never) if arm == "former" else np.median(x)
     ax.plot([m] * 2, [i - 0.35, i + 0.35], color="black", lw=3.5, ls=(0, (2, 1)) if arm == "former" else "-", zorder=4)
 ax.set_yticks(range(len(arms)))
 ax.set_yticklabels(["agent", "predictor +\npolicy map", "predictor", "policy map", "former", "sensory maps"])

@@ -68,8 +68,7 @@ def main():
         ax.scatter(x, y, color=COLORS[label], s=28, zorder=3)
         # a replication that never reaches the threshold counts as later than any epoch
         med = np.median([np.inf if v is None else v for v in values])
-        assert np.isfinite(med), f"half or more of the {label} replications never reach the threshold"
-        ax.plot([med] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=1.5)
+        ax.plot([med if np.isfinite(med) else never_x] * 2, [i - 0.3, i + 0.3], color=INK, linewidth=1.5)
         rows += [("epochs to reach success", f"{label} {seed}", v, None, None, 1) for seed, v in reached[label].items()]
     ax.set_yticks(range(len(SERIES)), [label for label, _ in SERIES], color=INK2)
     ax.set_ylim(-0.6, len(SERIES) - 0.4)
