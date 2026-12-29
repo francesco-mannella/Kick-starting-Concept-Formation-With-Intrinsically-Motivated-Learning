@@ -30,6 +30,7 @@ table(){ local f=$G/res/$(printf %06d_%s_%s.csv $1 $2 $3)
 for e in $EPOCHS; do table $e 10 95; done
 # Supplement table: other TOP and PCT at epoch 1499
 for v in "5 95" "20 95" "10 80" "10 99"; do table 1499 $v; done
+$PY goals_per_object.py ${NPROC:-12}
 $PY fig_goals.py $OUT/goals
 $PY -W ignore goal_map_data.py
 $PY fig_goal_map.py

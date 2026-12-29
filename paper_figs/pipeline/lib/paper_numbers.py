@@ -103,19 +103,22 @@ m = pd.read_csv(OUT / "tables/policy_variance.csv").set_index("seed")
 for k in ("weights", "final_position", "joints_test"): test(f"{k} agent > parasite, {LAST}", m[m.who == "agent"][k], m[m.who == "parasite"][k])
 
 head("goals imposed on the same object")
-G = pd.concat([pd.read_csv(AN / f"goals/res/{e:06d}_{TOP}_95.csv") for e in upto(50, 100, 250, 500)])
+G = pd.concat([pd.read_csv(AN / f"goals/res/{e:06d}_{TOP}_95.csv") for e in upto(50, 100, 250, 500)]).merge(pd.read_csv(AN / "goals/res/goals_per_object.csv"), on=["epoch", "group", "seed"], validate="1:1")
 g = lambda gr, e, k: G[(G.group == gr) & (G.epoch == e)].set_index("seed")[k]
-print(G.groupby(["group", "epoch"])[["success_m_own", "success1_own", "success_m_other_used", "success1_other_used", "specific_m_own", "specific1_own", "specific_m_other_used", "specific1_other_used", "flex_copies_used", "flex1_copies_used", "flex0_copies_used", "flex_copies_all", "flex0_copies_all", "flex_pairs_used", "flex1_pairs_used", "goals_per_object", "objects_per_goal", "objects_per_goal0", "select_success", "select0_success"]].mean().round(3).T.to_string())
+print(G.groupby(["group", "epoch"])[["specific_m_own", "specific1_own", "specific_m_other_used", "specific1_other_used", "flex_copies_used", "flex1_copies_used", "flex0_copies_used", "flex_copies_all", "flex0_copies_all", "flex_pairs_used", "flex1_pairs_used", "goals_per_object", "objects_per_goal", "objects_per_goal0", "objects_with_more_goals", "used", "goals_on_object", "goals_on_object0", "goals_on_object_all", "select_specific", "select0_specific"]].mean().round(3).T.to_string())
 for gr in ("agent", "former", "parasite"):
-    for a, z in (("success_m_own", "success1_own"), ("success_m_other_used", "success1_other_used"), ("specific_m_own", "specific1_own"), ("specific_m_other_used", "specific1_other_used"), ("flex_copies_used", "flex1_copies_used"), ("flex_pairs_used", "flex1_pairs_used"), ("objects_per_goal", "objects_per_goal0"), ("select_success", "select0_success")):
+    for a, z in (("specific_m_own", "specific1_own"), ("specific_m_other_used", "specific1_other_used"), ("flex_copies_used", "flex1_copies_used"), ("flex_pairs_used", "flex1_pairs_used"), ("objects_per_goal", "objects_per_goal0"), ("goals_on_object", "goals_on_object0"), ("select_specific", "select0_specific")):
         test(f"{gr} {a} > {z}, {LAST}", g(gr, LAST, a), g(gr, LAST, z))
-for k in ("success_m_own", "success_m_other_used", "flex_copies_used"):
+for k in ("objects_per_goal", "goals_on_object", "specific_m_own", "specific_m_other_used", "flex_copies_used"):
     for a, z in (("agent", "parasite"), ("agent", "former"), ("former", "parasite")):
-        for e in upto(50, 250) if k == "flex_copies_used" else (LAST,): test(f"{k} {a} > {z}, {e}", g(a, e, k), g(z, e, k))
+        for e in upto(50, 250) if k != "specific_m_own" else (LAST,): test(f"{k} {a} > {z}, {e}", g(a, e, k), g(z, e, k))
 for gr in ("agent", "former"):
-    x = lambda e: g(gr, e, "flex_copies_used"); y = lambda e: x(e) - g(gr, e, "flex1_copies_used")
-    for e0, e1 in ((50, 250), (50, LAST), (250, LAST)):
-        test(f"{gr} copies flexible {e1} > {e0}", x(e1), x(e0)); test(f"{gr} copies flexible above mismatched {e1} > {e0}", y(e1), y(e0))
+    test(f"{gr} own > other, {LAST}", g(gr, LAST, "specific_m_own"), g(gr, LAST, "specific_m_other_used"))
+    for nm, k, k0 in (("objects per goal", "objects_per_goal", "objects_per_goal0"), ("goals on an object", "goals_on_object", "goals_on_object0"), ("other goals achieved", "specific_m_other_used", "specific1_other_used"), ("copies flexible", "flex_copies_used", "flex1_copies_used")):
+        x = lambda e: g(gr, e, k); y = lambda e: x(e) - g(gr, e, k0)
+        for e in upto(50, 100, 250, 500): test(f"{gr} {nm} > mismatched, {e}", x(e), g(gr, e, k0))
+        for e0, e1 in ((50, 250), (50, LAST), (250, LAST)):
+            test(f"{gr} {nm} {e1} > {e0}", x(e1), x(e0)); test(f"{gr} {nm} above mismatched {e1} > {e0}", y(e1), y(e0))
 for h in (f"{TOP}_95", f"{TOP // 2}_95", f"{2 * TOP}_95", f"{TOP}_80", f"{TOP}_99"):
     R = pd.read_csv(AN / f"goals/res/{LAST:06d}_{h}.csv"); w = lambda gr, k: R[R.group == gr].set_index("seed")[k]
     print(h, "agent %.2f mismatched %.2f parasite %.2f former %.2f" % (w("agent", "flex_copies_used").mean(), w("agent", "flex1_copies_used").mean(), w("parasite", "flex_copies_used").mean(), w("former", "flex_copies_used").mean()))
