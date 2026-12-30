@@ -1,6 +1,6 @@
 import sys
 # usage: run inside the final/ render folder; PYTHONPATH = src:tools/box2dsim
-import os, sys, warnings
+import json, os, sys, warnings
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib
 matplotlib.use("agg")
@@ -79,36 +79,8 @@ for p in rects:
 label.set_aspect("auto"); label.set_xlim(0.1, 20.0); label.set_ylim(ylo, yhi)
 label.set_position([LEFT / W, (ROW + TOPH - frames_h) / H, FW * 19.9 / 9.8 / W, frames_h / H])
 video_x = LEFT
-video_w = W - 0.6 - PS - 0.35 - video_x
-lo, hi = pts.min(0) - 0.04, pts.max(0) + 0.04
-scale = 0.85 * min(video_w / (hi - lo)[0], (TOPH - 0.6 - frames_h) / (hi - lo)[1])
+video_w = W - 0.6 - PS - 0.55 - video_x
 video = axes["video"]
-video.set_aspect("auto")
-video.set_xlim(hi[0] + 0.6 / scale - video_w / scale, hi[0] + 0.6 / scale); video.set_ylim(lo[1] - 0.5 / scale, lo[1] - 0.5 / scale + TOPH / scale)
-video.set_position([video_x / W, ROW / H, video_w / W, TOPH / H])
-print("frames_h", round(frames_h, 3), "scale", round(scale, 3))
-
-animator.episode_label.set_text(["small", "medium", "large"][EPISODE % 3] + " square\nrotation " + ["0", "22.5", "45"][EPISODE // 3 % 3] + chr(176)); animator.episode_label.set_fontsize(13)
-animator.episode_label.set_position((1.0, 1.0))
-animator.episode_label.set_verticalalignment("top")
-tip = lambda i: pp.plot_polyline(np.degrees(trajectory[["d1", "d2", "d3", "d4", "d5"]].iloc[i].to_numpy()), [1, 1, 1, .5, .5])[1]
-first = tip(0)
-animator.start_text.set_position((first[:, 0].max() - 0.45, first[:, 1].max() + 0.05))
-dots = np.vstack([c.get_offsets()[np.broadcast_to(c.get_sizes(), len(c.get_offsets())) > 20] for c in video.collections if c.get_visible() and len(c.get_offsets()) and len(c.get_sizes()) and len(c.get_facecolor()) and np.allclose(c.get_facecolor()[0][:3], [1, 0, 0], atol=0.15)])
-from touch_layout import HAND_INNER as _HI, INNER_COLOUR as _IC, OUTER_COLOUR as _OC
-from matplotlib.colors import to_rgb as _rgb
-_cols = np.array([_rgb(_IC) if f else _rgb(_OC) for f in _HI])
-_sc = [c for c in video.collections if c.get_visible() and len(c.get_offsets()) and len(c.get_sizes()) and len(c.get_facecolor()) and np.allclose(c.get_facecolor()[0][:3], [1, 0, 0], atol=0.15)]
-_act = [np.clip((np.broadcast_to(c.get_sizes(), len(c.get_offsets())) - 40) / 160, 0, None) * (np.broadcast_to(c.get_sizes(), len(c.get_offsets())) > 20) for c in _sc]
-_amax = max(a.max() for a in _act)
-for k, (c, a) in enumerate(zip(_sc, _act)):
-    assert len(a) == len(_cols)
-    last = k == len(_sc) - 1
-    c.set_alpha(None)
-    c.set_sizes(150 * np.minimum(a / _amax, 1))
-    c.set_facecolor(np.column_stack([_cols, np.full(len(a), 0.9 if last else 0.18)]))
-    c.set_edgecolor("none")
-animator.touch_text.set_position((dots[:, 0].min(), dots[:, 1].min())); animator.touch_text.set_horizontalalignment('right'); ex, ey = animator.end_text.get_position(); animator.end_text.set_position((ex + 0.1, ey - 0.45))
 
 goal = np.array([trajectory.prototype_y.iat[0], trajectory.prototype_x.iat[0]], float)
 XP = W - 0.6 - PS
@@ -230,31 +202,38 @@ for t in fig.findobj(matplotlib.text.Text):
     t.set_fontsize(t.get_fontsize() * 1.4)
 for t in axes["label"].texts:
     t.set_fontsize(11)
-video = axes["video"]
-for line_ in list(video.lines):
-    line_.remove()
-from matplotlib.patches import Polygon as Link
-chains = [pp.plot_polyline(np.degrees(row), [1, 1, 1, .5, .5]) for row in trajectory[["d1", "d2", "d3", "d4", "d5"]].to_numpy()]
-print("chain shapes", np.shape(chains[0][0]), np.shape(chains[0][1]), np.round(chains[0][0], 2).tolist(), np.round(chains[0][1], 2).tolist())
-def outline(chain, colour, lw, alpha, z, half=0.05):
-    for part in chain:
-        part = np.asarray(part)
-        for a, b in zip(part[:-1], part[1:]):
-            d = b - a; L = np.linalg.norm(d)
-            if L < 1e-6: continue
-            n = np.array([-d[1], d[0]]) / L * half
-            video.add_patch(Link([a + n, b + n, b - n, a - n], closed=True, fill=False, ec=colour, lw=lw, alpha=alpha, zorder=z, joinstyle="miter"))
-for i in range(5, len(chains) - 1, 5):
-    outline(chains[i], "#777777", 0.8, 0.3, 2)
-outline(chains[0], "#1a8a5a", 2.0, 1.0, 3)
-outline(chains[-1], "#111111", 2.0, 1.0, 4)
-for end, colour, style in ((0, "#eb6834", (0, (4, 1.5))), (-1, "#123f7a", "-")):
-    path = np.array([c[1][end] for c in chains])
-    video.plot(*path.T, color=colour, ls=style, lw=2.2, zorder=6)
-    far = np.flatnonzero(np.linalg.norm(path - path[-1], axis=1) > 0.12)
-    if len(far):
-        video.annotate("", xy=path[far[-1] + 1], xytext=path[far[-1]], arrowprops=dict(arrowstyle="-|>", color=colour, lw=0, mutation_scale=18), zorder=7)
-axes["video"].patch.set_visible(False); axes["label"].set_zorder(5)
+# panel a: arm and object as in the figure of the goal sequence; touch sensors only at the last step
+START, END, OBJECT = "#1e9bf0", "#111", "#e8b04a"
+bodies = json.load(open("bodies.json"))
+steps = [bodies[i] for i in trajectory.ets]
+video.clear()
+video_h = TOPH - frames_h - 0.12
+video.set_position([video_x / W, ROW / H, video_w / W, video_h / H])
+ARM = ["Base", "Arm1", "Arm2", "Arm3", "Claw11", "Claw12", "Claw21", "Claw22"]
+object_name = next(n for n in ("movable", "still", "controllable") if n in steps[0])
+shown = sorted({*range(0, len(steps), 5), len(steps) - 1})
+extent = np.concatenate([np.array(poly) for i in shown for n in ARM + [object_name] for poly in steps[i][n]])
+lo, hi = extent.min(0), extent.max(0)
+unit = 1.08 * max((hi - lo)[0] / video_w, (hi - lo)[1] / video_h)
+mid_a = (lo + hi) / 2
+video.set(xlim=mid_a[0] + np.array([-0.5, 0.5]) * unit * video_w, ylim=mid_a[1] + np.array([-0.5, 0.5]) * unit * video_h, xticks=[], yticks=[])
+for i in shown:
+    first, end = i == 0, i == len(steps) - 1
+    for n in ARM:
+        for poly in steps[i][n]:
+            video.add_patch(Polygon(poly, closed=True, fc=END if end else "none", ec=END if end else START if first else "#8a8a8a", lw=2.4 if first else 1 if end else 0.7, alpha=1 if first or end else 0.25, zorder=3 if first else 2 if end else 1))
+    for poly in steps[i][object_name]:
+        video.add_patch(Polygon(poly, closed=True, fc=OBJECT if end else "none", ec=START if first else "#9a6a10", lw=1 if first or end else 0.4, alpha=1 if end else 0.7 if first else 0.2, zorder=1.5 if end else 1))
+values = trajectory[[f"s{k}" for k in range(len(HAND_INNER))]].iloc[-1].to_numpy(float)
+active = np.flatnonzero(values > 0)
+places = np.array([np.mean(steps[-1][f"s{k + 1}"][0], axis=0) for k in active])
+video.scatter(*places.T, s=110 * values[active] / values.max(), c=colours[active], ec="white", lw=0.6, zorder=5)
+video.legend(handles=[Polygon([[0, 0]], fc="none", ec=START, lw=2.4, label="start"), Polygon([[0, 0]], fc=END, ec=END, label="end"), mark(marker="o", ms=9, mfc=INNER_COLOUR, mec="white", label="touch at the end")], loc="upper left", frameon=False, fontsize=12, labelspacing=0.3, borderaxespad=0.2)
+fig.text((video_x + video_w) / W, (ROW + TOPH) / H, ["small", "medium", "large"][EPISODE % 3] + " square\nrotation " + ["0", "22.5", "45"][EPISODE // 3 % 3] + chr(176), fontsize=18, ha="right", va="top")
+for rect_ in label.patches:
+    if np.allclose(matplotlib.colors.to_rgb(rect_.get_edgecolor()), matplotlib.colors.to_rgb("#1a8a5a"), atol=0.12): rect_.set_edgecolor(START)
+print("inset frames", [matplotlib.colors.to_hex(r.get_edgecolor()) for r in label.patches], "active sensors", active.tolist())
+axes["label"].set_zorder(5)
 for letter, x, y in (("a", 0.10, ROW + TOPH + 0.05), ("b", XP, ROW + TOPH + 0.05), ("c", 0.10, 6.95)):
     fig.text(x / W, y / H, letter, fontsize=24, fontweight="bold", va="bottom", ha="left")
 for ax in fig.axes:
