@@ -12,7 +12,7 @@ from make_shapes3big_worlds import corners
 DS = int(__import__("os").environ["DEMO_SEED"]); S = OUT / "goals"; z = np.load(AN / f"goals/map{DS}.npz"); free, obj = z["free"], z["obj"]
 N = np.array([np.bincount(free[obj == o], minlength=100) for o in range(9)]); main = N.argmax(1)
 DARK, LIGHT = ["#8a3d0c", "#123f7a", "#14694a"], ["#f6cfa9", "#b9d3f2", "#aee3cb"]
-SIZE, ROT, SHAPE = ["triangle", "disc", "square"], ["0°", "22.5°", "45°"], [(.25, .5, 3), (.3, .3, 12), (.37, .37, 4)]
+SIZE, ROT, SHAPE = ["triangle", "disc", "square"], ["0°", "22.5°", "45°"], [(.31, .465, 3), (.3, .3, 12), (.37, .37, 4)]
 ANGLE = lambda o: 22.5 * (o % 3) + 112.5 * (o < 3)
 POS = {1: [(0, 0)], 2: [(-.23, .2), (.23, -.2)], 3: [(-.24, .23), (.24, .23), (0, -.23)]}
 plt.rcParams.update({"font.size": 13})
