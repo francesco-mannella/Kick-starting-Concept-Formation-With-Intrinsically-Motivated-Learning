@@ -228,10 +228,23 @@ values = trajectory[[f"s{k}" for k in range(len(HAND_INNER))]].iloc[-1].to_numpy
 active = np.flatnonzero(values > 0)
 places = np.array([np.mean(steps[-1][f"s{k + 1}"][0], axis=0) for k in active])
 video.scatter(*places.T, s=110 * values[active] / values.max(), c=colours[active], ec="white", lw=0.6, zorder=5)
-video.legend(handles=[Polygon([[0, 0]], fc="none", ec=START, lw=2.4, label="start"), Polygon([[0, 0]], fc=END, ec=END, label="end"), mark(marker="o", ms=9, mfc=INNER_COLOUR, mec="white", label="touch at the end")], loc="upper left", frameon=False, fontsize=12, labelspacing=0.3, borderaxespad=0.2)
+video.set_axis_off()
 fig.text((video_x + video_w) / W, (ROW + TOPH) / H, ["small", "medium", "large"][EPISODE % 3] + " square\nrotation " + ["0", "22.5", "45"][EPISODE // 3 % 3] + chr(176), fontsize=18, ha="right", va="top")
 for rect_ in label.patches:
     if np.allclose(matplotlib.colors.to_rgb(rect_.get_edgecolor()), matplotlib.colors.to_rgb("#1a8a5a"), atol=0.12): rect_.set_edgecolor(START)
+# the two frames in the colours of the main drawing: the arm (grey) becomes START or END, the object (blue) becomes OBJECT, the fovea stays
+colour_of = lambda c: np.array(matplotlib.colors.to_rgb(c))
+frames = sorted(label.images, key=lambda im: im.get_extent()[0])
+assert len(frames) == 2
+for im, arm_colour in zip(frames, (START, END)):
+    pixels = np.asarray(im.get_array())[..., :3].astype(float)
+    pixels = pixels / 255 if pixels.max() > 1 else pixels
+    r, b = pixels[..., 0], pixels[..., 2]
+    object_part, fovea = np.clip(b - r, 0, 1), b < r - 0.05
+    grey = np.clip((0.97 - b) / 0.97, 0, 1) * ~fovea
+    arm_part = np.clip(grey / np.percentile(grey[grey > 0.1], 90), 0, 1)
+    new = 1 + arm_part[..., None] * (colour_of(arm_colour) - 1) + object_part[..., None] * (colour_of(OBJECT) - 1)
+    im.set_data(np.where(fovea[..., None], pixels, np.clip(new, 0, 1)))
 print("inset frames", [matplotlib.colors.to_hex(r.get_edgecolor()) for r in label.patches], "active sensors", active.tolist())
 axes["label"].set_zorder(5)
 for letter, x, y in (("a", 0.10, ROW + TOPH + 0.05), ("b", XP, ROW + TOPH + 0.05), ("c", 0.10, 6.95)):
