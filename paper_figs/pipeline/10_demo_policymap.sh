@@ -16,7 +16,7 @@ capped 6G $PY $CODE/src/run_evaluation.py -n 1 -s $DEMO_ENV_SEED -p > render.log
 cp trajectory_df.csv weights.npy main.dump.npy ../final/
 cp episodes/episode_*_0.gif ../final/episodes/
 cd ../final
-capped 6G $PY $PIPE/lib/fig3.py $DEMO_ENV_SEED $DEMO_EPISODE $DEMO_GOAL > fig3.log 2>&1
+capped 6G $PY $PIPE/lib/fig3.py $DEMO_ENV_SEED $DEMO_EPISODE $DEMO_GOAL $DEMO_STEPS > fig3.log 2>&1
 cd $OUT/fig4
 for who in agent parasite; do capped 6G $PY $PIPE/lib/roll.py $DEMO_SEED $who; done
 capped 6G $PY $PIPE/lib/fig4_maps.py $DEMO_SEED

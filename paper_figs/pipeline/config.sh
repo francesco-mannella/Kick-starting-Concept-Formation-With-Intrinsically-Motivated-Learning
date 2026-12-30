@@ -17,7 +17,7 @@ OUT=$STUDY/rebuild
 PY=${PY:-$HOME/venv3/bin/python}
 # demo of Figs 3, 4, 5, S1, S2, S4e and S5: exported values, else the choice of 09_choose_demo.sh; S3_EP (episode of Fig S5) may be added to that file
 if [ -z "$DEMO_SEED" ] && [ -f $OUT/demo_choice/demo_choice.env ]; then . $OUT/demo_choice/demo_choice.env; fi
-export DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL S3_EP
+export DEMO_SEED DEMO_ENV_SEED DEMO_EPISODE DEMO_GOAL DEMO_STEPS S3_EP
 need_demo(){ : "${DEMO_SEED:?run 09_choose_demo.sh, or export the demo choice}"; }
 MAIN_HOST=mind2
 PEER_HOST=mind1
