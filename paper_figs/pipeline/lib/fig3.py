@@ -196,6 +196,8 @@ last = trajectory.iloc[-1]
 marks = [(int(last.prototype_x), int(last.prototype_y), "yellow", -0.14, 2.6),
          (int(last.touch_x), int(last.touch_y), "red", 0.0, 1.6),
          (int(last.proprio_x), int(last.proprio_y), "blue", -0.07, 2.6)]
+if len({m[:2] for m in marks}) == 1:
+    marks = [m[:3] + (inset, 1.8) for m, inset in zip(marks, (-0.27, 0.03, -0.12))]
 for name in ("pmap", "smap", "vmap"):
     ax = axes[name]
     for v in range(11):
