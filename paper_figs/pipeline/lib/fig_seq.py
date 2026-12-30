@@ -96,7 +96,7 @@ for i, (path, eps) in enumerate(groups(seqs, G)[:7]):
     row = a if i == 0 else row
     print("group", path, len(eps))
 fig.tight_layout()
-fig.text(row.get_position().x0, row.get_position().y1 + 0.042, "e  Episodes that visit the same goal regions in the same order", fontsize=12, va="bottom")
+fig.text(row.get_position().x0, row.get_position().y1 + 0.042, "e  Episodes that visit the same goal regions in the same order (returns to a region allowed)", fontsize=12, va="bottom")
 fig.savefig(OUT + "fig_goal_sequences.png", dpi=200)
 plt.close(fig)
 
