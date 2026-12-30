@@ -10,6 +10,8 @@ from SMGraphs import GraphManager
 warnings.filterwarnings("default")
 
 SEED, EPISODE, GOAL = [int(v) for v in sys.argv[1:4]]
+# number of steps of the pursuit to show, up to its success event
+STEPS = int(sys.argv[4]) if len(sys.argv) > 4 else None
 W, H = 10.25, 13.7
 BOX = 3.0
 FW, PS, TOPH = 1.55, 2.0, 5.5
@@ -37,7 +39,7 @@ seeds = np.sort(df.e_seed.unique())
 rep = int(np.where(seeds == SEED)[0][0])
 df["ets"] = df.groupby(["e_seed", "episode_id"]).cumcount()
 trajectories = df[(df.e_seed == SEED) & (df.episode_id == EPISODE)].copy()
-trajectory = trajectories[trajectories.goal_id == GOAL].copy()
+trajectory = trajectories[trajectories.goal_id == GOAL].iloc[:STEPS].copy()
 
 pts = pp.arm_points(trajectory)
 lo, hi = pts.min(0) - 0.2, pts.max(0) + 0.2
@@ -91,7 +93,7 @@ animator.episode_label.set_position((1.0, 1.0))
 animator.episode_label.set_verticalalignment("top")
 tip = lambda i: pp.plot_polyline(np.degrees(trajectory[["d1", "d2", "d3", "d4", "d5"]].iloc[i].to_numpy()), [1, 1, 1, .5, .5])[1]
 first = tip(0)
-animator.start_text.set_position((first[:, 0].max() - 0.45, first[:, 1].max() + 0.05))
+animator.start_text.set_position((first[:, 0].max() - 0.45, pts[:, 1].max() + 0.05))
 dots = np.vstack([c.get_offsets()[np.broadcast_to(c.get_sizes(), len(c.get_offsets())) > 20] for c in video.collections if c.get_visible() and len(c.get_offsets()) and len(c.get_sizes()) and len(c.get_facecolor()) and np.allclose(c.get_facecolor()[0][:3], [1, 0, 0], atol=0.15)])
 from touch_layout import HAND_INNER as _HI, INNER_COLOUR as _IC, OUTER_COLOUR as _OC
 from matplotlib.colors import to_rgb as _rgb
@@ -134,7 +136,7 @@ for title, key, colour, x, y in panels:
     ax.scatter(*nodes[-1], s=230, marker="*", fc=colour, ec="k", lw=0.6, zorder=6, label="last step")
 mark = lambda **kw: matplotlib.lines.Line2D([], [], ls="none", **kw)
 fig.legend([mark(marker="h", ms=16, mfc="#cc4", mec="k"), mark(marker="o", ms=10, mfc="white", mec="#555", mew=2), mark(marker="*", ms=15, mfc="#888", mec="k")],
-           ["goal", "first step", "last step"], loc="upper center", bbox_to_anchor=((XP + PS / 2) / W, 7.82 / H), frameon=False, fontsize=11.5, labelspacing=0.4, handletextpad=0.2, borderpad=0.3)
+           ["goal", "first step", "success event" if STEPS else "last step"], loc="upper center", bbox_to_anchor=((XP + PS / 2) / W, 7.82 / H), frameon=False, fontsize=11.5, labelspacing=0.4, handletextpad=0.2, borderpad=0.3)
 
 from matplotlib.patches import Polygon, Rectangle
 from touch_layout import HAND_INNER, INNER_COLOUR, OUTER_COLOUR, LINK_COLOUR, sensor_links
