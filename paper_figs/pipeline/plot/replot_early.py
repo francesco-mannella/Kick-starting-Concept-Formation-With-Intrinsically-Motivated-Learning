@@ -68,7 +68,8 @@ ax = axes[2]
 ax.set_yticks(range(len(SERIES)), ["agent", "former\nparasite"], color=INK2)
 ax.set_ylim(-0.6, len(SERIES) - 0.4)
 ax.axvline(never_x - 75, color=GRID, linewidth=1.5)
-ax.set_xticks([0, 250, 500, never_x], ["0", "250", "500", "never"])
+ticks = [0, 250, 500] if never_x < 1100 else [0, 500, 1000]
+ax.set_xticks([*ticks, never_x], [*map(str, ticks), "never"])
 ax.set_xlim(-25, never_x + 90)
 
 handles, labels = axes[0].get_legend_handles_labels()
